@@ -667,11 +667,15 @@ struct DropCatcher: NSViewRepresentable {
 /// over a text box that's the I-beam, and it stayed an I-beam over Tidy's buttons and pictures.
 /// This keeps it the arrow anywhere on the shape, and while something is dragged over it.
 struct ArrowCursorArea: NSViewRepresentable {
-    func makeNSView(context: Context) -> ArrowView { ArrowView() }
-    func updateNSView(_ v: ArrowView, context: Context) {}
+    /// Called while the pointer is on it, whichever app is in front.
+    var pointed: (() -> Void)? = nil
+
+    func makeNSView(context: Context) -> ArrowView { let v = ArrowView(); v.pointed = pointed; return v }
+    func updateNSView(_ v: ArrowView, context: Context) { v.pointed = pointed }
 
     final class ArrowView: NSView {
         private var area: NSTrackingArea?
+        var pointed: (() -> Void)?
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -688,8 +692,8 @@ struct ArrowCursorArea: NSViewRepresentable {
             if let w = window, bounds.contains(convert(w.mouseLocationOutsideOfEventStream, from: nil)) { NSCursor.arrow.set() }
         }
 
-        override func mouseEntered(with event: NSEvent) { NSCursor.arrow.set() }
-        override func mouseMoved(with event: NSEvent) { NSCursor.arrow.set() }
+        override func mouseEntered(with event: NSEvent) { NSCursor.arrow.set(); pointed?() }
+        override func mouseMoved(with event: NSEvent) { NSCursor.arrow.set(); pointed?() }
         override func cursorUpdate(with event: NSEvent) { NSCursor.arrow.set() }
     }
 }
@@ -729,10 +733,10 @@ struct RestView: View {
                 .id(round)
                 .frame(width: Island.wing - 6, height: notch.height)
                 .offset(x: 9, y: 1)
-            ArrowCursorArea()
+            ArrowCursorArea(pointed: { Notch.shared.pointedAtRest() })
         }
         .frame(width: notch.width + Island.wing + 6, height: notch.height)
-        .onHover { if $0 { pop() } }
+        .onHover { if $0 { pop(); Notch.shared.pointedAtRest() } }
         .task {
             // a first pop as it arrives, then one every so often
             try? await Task.sleep(for: .seconds(0.6))

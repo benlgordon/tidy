@@ -226,7 +226,7 @@ final class Notch {
             let n = Self.notchRect(s)
             var hot = NotchLayout.hotZone(screen: s.frame, notch: n)
             // the logo beside the housing is part of what you point at
-            if n != nil, rest { hot = CGRect(x: hot.minX - Island.wing, y: hot.minY, width: hot.width + Island.wing, height: hot.height) }
+            if n != nil, rest { hot = CGRect(x: hot.minX - Island.wing - 6, y: hot.minY, width: hot.width + Island.wing + 6, height: hot.height) }
             return (s.frame, hot, n != nil)
         }
         placeRest()
@@ -346,12 +346,13 @@ final class Notch {
     private func pointerTick() {
         let on = pointerOnIsland
         if model.hovering != on { model.hovering = on }
-        // a search stays open until it is closed, or the keys go elsewhere
-        guard model.mode == .recents, !model.searching else { return }
-        // the recent files go back in a moment after the pointer leaves, never mid-drag
+        guard model.mode == .recents else { return }
+        // the recent files go back in a moment after the pointer leaves, never mid-drag; a search
+        // too, with a little longer once something is typed, so a slip of the hand doesn't lose it
         if on || NSEvent.pressedMouseButtons != 0 { awaySince = nil; return }
         if let a = awaySince {
-            if Date().timeIntervalSince(a) > 0.35 { set(.closed) }
+            let grace = model.searching && !model.query.isEmpty ? 0.6 : 0.35
+            if Date().timeIntervalSince(a) > grace { set(.closed) }
         } else { awaySince = Date() }
     }
 
@@ -572,6 +573,20 @@ final class Notch {
             guard let self, !Task.isCancelled else { return }
             self.hoverTask = nil
             if z.hot.contains(NSEvent.mouseLocation), NSEvent.pressedMouseButtons == 0 { self.openRecents() }
+        }
+    }
+
+    /// The pointer came to rest on the logo beside the housing. That panel is Tidy's own window, so
+    /// the moves over it never reach the monitor above: its hover says so instead.
+    func pointedAtRest() {
+        guard AppModel.shared.notchRecents, model.mode == .closed, hoverTask == nil, NSEvent.pressedMouseButtons == 0 else { return }
+        hoverTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.18))
+            guard let self, !Task.isCancelled else { return }
+            self.hoverTask = nil
+            let p = NSEvent.mouseLocation
+            let still = self.restPanels.contains { $0.frame.insetBy(dx: -2, dy: -2).contains(p) } || self.zones.contains { $0.hot.contains(p) }
+            if still, self.model.mode == .closed, NSEvent.pressedMouseButtons == 0 { self.openRecents() }
         }
     }
 
