@@ -26,7 +26,7 @@ enum DesktopFlight {
         let read = await Task.detached { DesktopLayout.icons() }.value
         guard case .success(let before) = read, let screen = NSScreen.screens.first else {
             let r = await Task.detached { apply() }.value
-            _ = await Task.detached { DesktopLayout.lineUp(desktop: desktop) }.value
+            _ = await Task.detached { DesktopLayout.lineUpSettled(desktop: desktop) }.value
             return (r, [])
         }
         let at = Dictionary(before.map { ($0.name, $0.point) }, uniquingKeysWith: { a, _ in a })
@@ -39,7 +39,7 @@ enum DesktopFlight {
         // other apps' windows over the Desktop: no show (never hide anyone's apps), just the work
         if coveredFraction(items.compactMap { at[$0.name] }) > 0.2 {
             let r = await Task.detached { apply() }.value
-            _ = await Task.detached { DesktopLayout.lineUp(desktop: desktop) }.value
+            _ = await Task.detached { DesktopLayout.lineUpSettled(desktop: desktop) }.value
             return (r, before)
         }
         let pics = await pictures(for: items, size: size)
@@ -57,7 +57,7 @@ enum DesktopFlight {
         // the real work, while the copies are lifted: files move (their icons vanish under the copies),
         // then the folders line up and say where they are
         let result = await Task.detached { apply() }.value
-        let lined = await Task.detached { DesktopLayout.lineUp(desktop: desktop) }.value
+        let lined = await Task.detached { DesktopLayout.lineUpSettled(desktop: desktop) }.value
         var slots: [String: CGPoint] = [:]
         if case .success(let icons) = lined { for i in icons { slots[i.name] = i.point } }
         if slots.isEmpty, case .success(let icons) = await Task.detached(operation: { DesktopLayout.icons() }).value {

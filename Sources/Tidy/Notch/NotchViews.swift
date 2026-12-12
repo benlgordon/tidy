@@ -237,7 +237,9 @@ struct IslandButtonStyle: ButtonStyle {
 struct RecentsRow: View {
     @Bindable var model: NotchModel
 
-    private var more: Bool { model.recents.count > Island.tilesShown }
+    private var files: [URL] { model.shownFiles }
+    private var more: Bool { files.count > Island.tilesShown }
+    private var nothingFound: Bool { model.searching && !model.searchedFor.isEmpty && model.results.isEmpty }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -246,23 +248,39 @@ struct RecentsRow: View {
                     TidyGuy(mood: model.mood, width: 30, at: model.freeze)
                         .frame(width: 44, height: 56)
                 }
-                if more {
+                if nothingFound {
+                    Text("No file named \u{201C}\(model.searchedFor)\u{201D}")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(width: Island.recentsWindow(Island.tilesShown + 1), height: 84)
+                } else if more {
                     // more than fit: the row scrolls sideways, and fades out where it carries on
                     ScrollView(.horizontal, showsIndicators: false) { tiles }
-                        .frame(width: Island.recentsWindow(model.recents.count), height: 96, alignment: .topLeading)
+                        .frame(width: Island.recentsWindow(files.count), height: 96, alignment: .topLeading)
                         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.88), .init(color: .clear, location: 0.99)],
                                              startPoint: .leading, endPoint: .trailing))
+                } else if model.searching {
+                    // a search keeps the row's full width; what it found starts at the left
+                    tiles.frame(width: Island.recentsWindow(Island.tilesShown + 1), height: 96, alignment: .topLeading)
                 } else {
                     tiles
                 }
             }
             .frame(height: 96, alignment: .top)
-            if !model.folders.isEmpty {
-                HStack(spacing: Island.chipGap) {
-                    ForEach(model.folders, id: \.path) { NotchFolder(url: $0) }
+            Group {
+                if model.searching {
+                    NotchSearchField(model: model)
+                        .padding(.horizontal, 16)
+                } else {
+                    HStack(spacing: Island.chipGap) {
+                        NotchSearchButton()
+                        ForEach(model.folders, id: \.path) { NotchFolder(url: $0) }
+                    }
                 }
-                .padding(.top, 4)
             }
+            .padding(.top, 4)
         }
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -270,7 +288,7 @@ struct RecentsRow: View {
 
     private var tiles: some View {
         HStack(alignment: .top, spacing: 0) {
-            ForEach(model.recents, id: \.path) { url in
+            ForEach(files, id: \.path) { url in
                 VStack(spacing: 6) {
                     FileThumb(url: url, size: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -291,6 +309,68 @@ struct RecentsRow: View {
                 .help(url.lastPathComponent)
             }
         }
+    }
+}
+
+/// Left of the folders: turns the row into a search field.
+struct NotchSearchButton: View {
+    @State private var over = false
+
+    var body: some View {
+        Button {
+            Notch.shared.startSearch()
+        } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.9))
+                .frame(width: Island.chip.height, height: Island.chip.height)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(over ? 0.2 : 0.12)))
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+        .onHover { over = $0 }
+        .help("Search your files")
+    }
+}
+
+/// The search field that takes the folder row's place. Return shows the first file in Finder,
+/// Escape or the close button brings the folders back.
+struct NotchSearchField: View {
+    @Bindable var model: NotchModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.6))
+                .frame(width: 18)
+            TextField("", text: $model.query, prompt: Text("Search your files").foregroundStyle(Color.white.opacity(0.42)))
+                .textFieldStyle(.plain)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.white)
+                .focused($focused)
+                .onSubmit { Notch.shared.revealFirstResult() }
+                .onExitCommand { Notch.shared.endSearch() }
+            Button {
+                Notch.shared.endSearch()
+            } label: {
+                Image(systemName: "xmark.circle.fill")
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.white.opacity(0.55))
+                    .frame(width: 22, height: 22)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PressStyle())
+            .help("Close search")
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 7)
+        .frame(height: Island.chip.height)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.12)))
+        .onAppear { focused = true }
+        .onChange(of: model.query) { _, q in Notch.shared.search(q) }
     }
 }
 

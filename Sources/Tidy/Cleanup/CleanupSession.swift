@@ -178,7 +178,7 @@ final class CleanupSession {
                 }
             }
             // the Desktop with Reduce Motion on: no show, but the icons still line up
-            if desktop { _ = DesktopLayout.lineUp(desktop: root) }
+            if desktop { _ = DesktopLayout.lineUpSettled(desktop: root) }
             await MainActor.run { self.finish(result) }
         }
     }

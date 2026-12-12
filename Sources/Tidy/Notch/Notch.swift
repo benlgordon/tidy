@@ -47,13 +47,22 @@ final class NotchModel {
     var recents: [URL] = []
     /// The folders Tidy has used most, under the recent files.
     var folders: [URL] = []
+
+    /// Searching from the notch: the folder row is a search field, and the files found take the
+    /// recent files' place once there is something to show for `searchedFor`.
+    var searching = false
+    var query = ""
+    var searchedFor = ""
+    var results: [URL] = []
+    /// The files in the row right now.
+    var shownFiles: [URL] { searching && !searchedFor.isEmpty ? results : recents }
 }
 
 /// Sizes of the black shape for each thing it shows. Measured in code so no line is ever cut short
 /// or runs into its button.
 @MainActor
 enum Island {
-    static let stage = NSSize(width: 600, height: 420)
+    static let stage = NSSize(width: 648, height: 420)
     /// The shape's top corners flare out this far on each side, like the housing's own.
     static let flare: CGFloat = 8
     static let noteFont = NSFont.systemFont(ofSize: 13, weight: .medium)
@@ -72,6 +81,10 @@ enum Island {
 
     static func foldersWidth(_ count: Int) -> CGFloat {
         count == 0 ? 0 : CGFloat(count) * chip.width + CGFloat(count - 1) * chipGap
+    }
+    /// The row under the recent files: the search button, then the folders.
+    static func underRowWidth(_ folders: Int) -> CGFloat {
+        chip.height + (folders == 0 ? 0 : chipGap + foldersWidth(folders))
     }
     /// The room beside the camera housing where the mark rests.
     static let wing: CGFloat = 34
@@ -114,9 +127,10 @@ enum Island {
             return CGSize(width: max(m.notch.width + 100, 304), height: h + 6 + p.height + 6 + 52 + 6)
         case .recents:
             if m.recents.isEmpty { return small }
-            let w = recentsWindow(m.recents.count) + 32 + (m.showCharacter ? 44 : 0)
-            let f = foldersWidth(m.folders.count) + 32
-            return CGSize(width: max(m.notch.width + 100, w, f), height: h + 112 + (m.folders.isEmpty ? 0 : chip.height + 14))
+            // while searching the row keeps one width, whatever is found
+            let w = recentsWindow(m.searching ? tilesShown + 1 : m.recents.count) + 32 + (m.showCharacter ? 44 : 0)
+            let f = underRowWidth(m.folders.count) + 32
+            return CGSize(width: max(m.notch.width + 100, w, f), height: h + 112 + chip.height + 14)
         }
     }
 }
@@ -152,6 +166,10 @@ final class Notch {
     private var outTask: Task<Void, Never>?
     private var holdTask: Task<Void, Never>?
     private var hoverTask: Task<Void, Never>?
+    private var searchTask: Task<Void, Never>?
+    private var mdQuery: NSMetadataQuery?
+    private var queryToken: NSObjectProtocol?
+    private var resignToken: NSObjectProtocol?
     private var pointerTimer: Timer?
     private var awaySince: Date?
     private var monitors: [Any] = []
@@ -282,8 +300,10 @@ final class Notch {
         if mode != .closed {
             if model.mode == .closed { fresh = place() } else { panel?.orderFrontRegardless() }
         }
+        if mode != .recents { stopQuery() }
         let go = { [model] in
             withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+                if mode != .recents, model.searching { model.searching = false; model.query = ""; model.searchedFor = ""; model.results = [] }
                 changes()
                 model.mode = mode
                 if mode != .peek { model.targeted = false }
@@ -326,7 +346,8 @@ final class Notch {
     private func pointerTick() {
         let on = pointerOnIsland
         if model.hovering != on { model.hovering = on }
-        guard model.mode == .recents else { return }
+        // a search stays open until it is closed, or the keys go elsewhere
+        guard model.mode == .recents, !model.searching else { return }
         // the recent files go back in a moment after the pointer leaves, never mid-drag
         if on || NSEvent.pressedMouseButtons != 0 { awaySince = nil; return }
         if let a = awaySince {
@@ -431,15 +452,109 @@ final class Notch {
         guard enabled, AppModel.shared.notchRecents, model.mode == .closed else { return }
         let runs = AppModel.shared.history.runs
         let files = Recents.files(in: runs, limit: 15)
-        let folders = files.isEmpty ? [] : Recents.folders(in: runs)
+        let folders = files.isEmpty ? [] : Recents.folders(in: runs, limit: 3)   // three fit beside the search button
         let m = model
         awaySince = nil
         WheelTurn.install()
         set(.recents) {
+            m.searching = false; m.query = ""; m.searchedFor = ""; m.results = []
             m.recents = files
             m.folders = folders
             m.mood = files.isEmpty ? .sleep : .idle
         }
+    }
+
+    // MARK: search
+
+    /// The search button: the folder row turns into a field and the panel takes the keys.
+    func startSearch() {
+        guard model.mode == .recents, !model.searching else { return }
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+            model.query = ""; model.searchedFor = ""; model.results = []
+            model.searching = true
+        }
+        focusForTyping()
+        if resignToken == nil, let p = panel {
+            resignToken = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: p, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.searchLostKeys() }
+            }
+        }
+    }
+
+    /// Back to the recent files and folders (Escape, or the field's close button).
+    func endSearch() {
+        guard model.searching else { return }
+        searchTask?.cancel(); stopQuery()
+        awaySince = nil
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+            model.searching = false
+            model.query = ""; model.searchedFor = ""; model.results = []
+        }
+    }
+
+    /// A click somewhere else ends the search and the notch goes back in; a drag out of it doesn't.
+    private func searchLostKeys() {
+        guard model.searching, model.mode == .recents, NSEvent.pressedMouseButtons == 0 else { return }
+        set(.closed)
+    }
+
+    /// The field's text changed: look once typing pauses. Names only, through Spotlight's index on
+    /// this Mac; no file is opened or read.
+    func search(_ text: String) {
+        searchTask?.cancel()
+        let q = FileSearch.cleaned(text)
+        guard model.searching, !q.isEmpty else {
+            stopQuery()
+            if !model.searchedFor.isEmpty { withAnimation(.easeOut(duration: 0.18)) { model.searchedFor = ""; model.results = [] } }
+            return
+        }
+        searchTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(160))
+            guard let self, !Task.isCancelled else { return }
+            self.runQuery(q)
+        }
+    }
+
+    private func runQuery(_ q: String) {
+        stopQuery()
+        let mq = NSMetadataQuery()
+        mq.searchScopes = [NSMetadataQueryUserHomeScope]
+        mq.predicate = NSPredicate(format: "%K CONTAINS[cd] %@", NSMetadataItemFSNameKey, q)
+        // what you used last comes first
+        mq.sortDescriptors = [NSSortDescriptor(key: "kMDItemLastUsedDate", ascending: false)]
+        queryToken = NotificationCenter.default.addObserver(forName: .NSMetadataQueryDidFinishGathering, object: mq, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.gathered(q) }
+        }
+        mdQuery = mq
+        mq.start()
+    }
+
+    private func gathered(_ q: String) {
+        guard let mq = mdQuery else { return }
+        mq.disableUpdates()
+        let home = NSHomeDirectory()
+        var found: [URL] = []
+        for i in 0..<mq.resultCount {
+            guard let item = mq.result(at: i) as? NSMetadataItem,
+                  let path = item.value(forAttribute: NSMetadataItemPathKey) as? String,
+                  FileSearch.keeps(path, home: home) else { continue }
+            found.append(URL(fileURLWithPath: path))
+            if found.count == FileSearch.limit { break }
+        }
+        stopQuery()
+        guard model.searching, FileSearch.cleaned(model.query) == q else { return }
+        withAnimation(.easeOut(duration: 0.18)) { model.results = found; model.searchedFor = q }
+    }
+
+    private func stopQuery() {
+        if let t = queryToken { NotificationCenter.default.removeObserver(t); queryToken = nil }
+        mdQuery?.stop(); mdQuery = nil
+    }
+
+    /// Return in the field: the first file found, shown in Finder like a click on it.
+    func revealFirstResult() {
+        guard model.searching, !model.searchedFor.isEmpty, let first = model.results.first else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([first])
     }
 
     private func mouseMoved() {

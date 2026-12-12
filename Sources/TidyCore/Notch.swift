@@ -95,3 +95,22 @@ public enum Recents {
             .filter(exists).prefix(limit).map { URL(fileURLWithPath: $0, isDirectory: true) }
     }
 }
+
+/// What a search from the notch may show: things in your home folder that Finder shows you.
+public enum FileSearch {
+    public static let limit = 15
+
+    public static func cleaned(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Not hidden files, not the Library, and nothing inside an app or another package.
+    public static func keeps(_ path: String, home: String) -> Bool {
+        guard path.hasPrefix(home + "/") else { return false }
+        let parts = path.dropFirst(home.count + 1).split(separator: "/")
+        guard let first = parts.first, first != "Library" else { return false }
+        if parts.contains(where: { $0.hasPrefix(".") }) { return false }
+        let packages = [".app", ".photoslibrary", ".bundle", ".framework", ".xcodeproj", ".musiclibrary"]
+        return !parts.dropLast().contains { part in packages.contains { part.hasSuffix($0) } }
+    }
+}

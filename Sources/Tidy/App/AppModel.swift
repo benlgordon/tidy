@@ -438,7 +438,7 @@ final class AppModel {
                 // Reduce Motion: the same tidy without the show
                 if case .success(let icons) = await Task.detached(operation: { DesktopLayout.icons() }).value { before = icons }
                 result = await Task.detached(priority: .userInitiated) { Cleanup.apply(plan, mover: mover, confirm: DuplicateCheck.confirm) }.value
-                _ = await Task.detached { DesktopLayout.lineUp(desktop: desk) }.value
+                _ = await Task.detached { DesktopLayout.lineUpSettled(desktop: desk) }.value
             }
             var parts: [String] = []
             if result.moved > 0 { parts.append("\(Fmt.count(result.moved, "file")) into folders") }

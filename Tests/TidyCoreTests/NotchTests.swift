@@ -100,4 +100,16 @@ struct NotchTests {
         #expect(folders.map(\.path) == ["/d/Images", "/d/Documents", "/d/Archives", "/e/Images"])
         #expect(Recents.folders(in: runs, limit: 1) { _ in true }.map(\.path) == ["/d/Images"])
     }
+
+    @Test func searchShowsOnlyWhatFinderShows() {
+        let home = "/Users/you"
+        #expect(FileSearch.keeps("/Users/you/Documents/lease-renewal-2027.pdf", home: home))
+        #expect(FileSearch.keeps("/Users/you/Applications/Notes.app", home: home))
+        #expect(!FileSearch.keeps("/Users/you/Library/Caches/lease.pdf", home: home))
+        #expect(!FileSearch.keeps("/Users/you/Documents/.hidden/lease.pdf", home: home))
+        #expect(!FileSearch.keeps("/Users/you/Applications/Notes.app/Contents/Info.plist", home: home))
+        #expect(!FileSearch.keeps("/Users/someone/Documents/lease.pdf", home: home))
+        #expect(!FileSearch.keeps("/Users/you", home: home))
+        #expect(FileSearch.cleaned("  lease \n") == "lease")
+    }
 }

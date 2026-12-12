@@ -68,6 +68,61 @@ enum DesktopLayout {
         return .success(plan)
     }
 
+    /// Lining up right after Tidy has moved files. Finder learns about the moves a moment later, and
+    /// a folder it hasn't noticed yet gets no slot: it then turns up wherever there was room, and it
+    /// took a second Tidy Desktop to put it in line. So this waits until Finder shows what is really
+    /// on the Desktop, lines up, and checks that everything stayed where it was put (one more pass if
+    /// something arrived late).
+    @discardableResult
+    static func lineUpSettled(desktop: URL) -> Result<[Icon], FinderScriptError> {
+        waitForFinder(desktop: desktop)
+        var result = lineUp(desktop: desktop)
+        for _ in 0..<2 {
+            guard case .success(let placed) = result, !placed.isEmpty else { break }
+            Thread.sleep(forTimeInterval: 0.35)
+            guard case .success(let now) = icons(), !inPlace(placed, now: now) else { break }
+            waitForFinder(desktop: desktop, limit: 1.5)
+            result = lineUp(desktop: desktop)
+        }
+        return result
+    }
+
+    /// What is on the Desktop that Finder shows as an icon: no hidden files.
+    static func visibleNames(desktop: URL) -> Set<String> {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: desktop, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        return Set(urls.map { $0.lastPathComponent.precomposedStringWithCanonicalMapping })
+    }
+
+    /// Finder has caught up when it shows every item that is on the Desktop and none that has left
+    /// (disks on the Desktop are Finder's own icons, with no file behind them).
+    static func caughtUp(finder: [String], disk: Set<String>, volumes: Set<String>) -> Bool {
+        let shown = Set(finder.map(\.precomposedStringWithCanonicalMapping))
+        return disk.isSubset(of: shown) && shown.subtracting(disk).isSubset(of: volumes)
+    }
+
+    /// Every icon is where the line-up put it, and there is no icon the line-up didn't know about.
+    static func inPlace(_ placed: [Icon], now: [Icon]) -> Bool {
+        let want = Dictionary(placed.map { ($0.name, $0.point) }, uniquingKeysWith: { a, _ in a })
+        return now.allSatisfy { icon in
+            guard let p = want[icon.name] else { return false }
+            return abs(p.x - icon.point.x) <= 2 && abs(p.y - icon.point.y) <= 2
+        }
+    }
+
+    private static func waitForFinder(desktop: URL, limit: TimeInterval = 4) {
+        // a nudge, so Finder looks at the folder now; if it refuses, the waiting below still works
+        _ = FinderScript.run(#"tell application "Finder" to update desktop"#)
+        let volumes = Set((FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeLocalizedNameKey], options: []) ?? []).flatMap { url -> [String] in
+            [url.lastPathComponent, (try? url.resourceValues(forKeys: [.volumeLocalizedNameKey]))?.volumeLocalizedName ?? ""]
+        }.map(\.precomposedStringWithCanonicalMapping))
+        let until = Date().addingTimeInterval(limit)
+        while Date() < until {
+            guard case .success(let shown) = icons() else { return }
+            if caughtUp(finder: shown.map(\.name), disk: visibleNames(desktop: desktop), volumes: volumes) { return }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+    }
+
     /// The slots Finder's clean up gave, filled in Tidy's order. Pure, so it can be tested.
     static func assign(_ snapped: [Icon], desktop: URL) -> [Icon] {
         let slots = order(slots: snapped.map(\.point))
