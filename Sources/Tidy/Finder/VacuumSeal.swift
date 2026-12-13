@@ -116,6 +116,13 @@ enum VacuumSeal {
         // puts it there, so it is never seen anywhere else first
         var placed = false
         if let spot {
+            // it shrinks right where it is, into the picture the zip will wear; only then is the zip itself there
+            if let stage {
+                stage.landing = stage.setup.center
+                stage.landSize = stage.setup.startSize ?? stage.setup.iconSize
+                stage.zipReady()
+                try? await Task.sleep(for: .seconds(SealStage.T.fly))
+            }
             let from = made.file
             placed = await Task.detached { finderMove(from, into: parent, at: spot) }.value && fm.fileExists(atPath: archive.path)
         }
@@ -134,9 +141,9 @@ enum VacuumSeal {
         }
         // in a window the zip is selected now, so Finder says where its icon is and the packet can fly to it
         let inWindow = stage?.setup.area != nil
-        if inWindow {
+        if inWindow, !placed {
             await select(archive)
-            for _ in 0..<8 {
+            for _ in 0..<(stage?.landing == nil ? 8 : 0) {
                 if let f = FinderIcons.selection(holding: archive)?.frames[archive.path] {
                     stage?.landing = CGPoint(x: f.midX, y: f.midY)
                     stage?.landSize = f.width
