@@ -104,6 +104,8 @@ final class SealStage {
     private let pressed: CGFloat = 0.95
     /// Where each copy's layer sits loose, and pressed tight against its neighbours.
     private var loosePos: [CGPoint] = [], tightPos: [CGPoint] = []
+    /// Each row's height when tight.
+    private var rowTall: [CGFloat] = []
     /// Each row's middle, loose and tight, and half its width when tight.
     private var looseRowY: [CGFloat] = [], tightRowY: [CGFloat] = [], rowHalf: [CGFloat] = []
     /// The loose bag's edges, and half the tight packet's height.
@@ -143,6 +145,7 @@ final class SealStage {
         let heights = rowsOf.map { row in row.map { bodies[$0].height * s * pressed }.max() ?? 0 }
         let total = heights.reduce(0, +) + gap * CGFloat(rows - 1)
         tightHalfH = total / 2
+        rowTall = heights
         tightPos = Array(repeating: .zero, count: n)
         var top = total / 2
         for (r, row) in rowsOf.enumerated() {
@@ -514,37 +517,47 @@ final class SealStage {
     }
 
     /// The bag's outline: a loose pouch at p = 0; at 1 it follows the packet, each row as wide as its
-    /// files, drawn in between the rows where the air has gone. `left` and `right` are per row.
+    /// files, with a small notch between rows where the air has gone. `left` and `right` are per row.
+    /// Built from straight edges with rounded corners that all lie outside the files: it can never cross one.
     private func bagPath(left: [CGFloat], right: [CGFloat], top: CGFloat, bottom: CGFloat, yc: [CGFloat], p: Double) -> CGPath {
-        let q = min(1, p), n = yc.count, last = n - 1
-        let r = min(Self.mix(s * 0.26, s * 0.13, q), (top - bottom) / 2)
-        let pinch = CGFloat(q) * s * 0.10, sag = CGFloat(1 - q) * s * 0.05
+        let q = CGFloat(min(1, max(0, p))), n = yc.count, last = n - 1
+        let looseHalf = (inPlace ? (setup.startSize ?? s) : s) / 2
+        let half = (0..<n).map { Self.mix(looseHalf, rowTall[$0] / 2, Double(q)) }
+        // the points between two rows on one side, going down
+        func between(_ e: [CGFloat], _ r: Int, _ sign: CGFloat) -> [CGPoint] {
+            let a = e[r], b = e[r + 1], yB = yc[r] - half[r], yT = yc[r + 1] + half[r + 1]
+            if abs(a - b) < s * 0.12 {
+                // as wide as each other: a notch in the gap, shallower than the room around the files
+                let inner = sign > 0 ? min(a, b) : max(a, b)
+                return [CGPoint(x: a, y: min(yB + s * 0.12, yc[r])), CGPoint(x: inner - sign * q * s * 0.045, y: (yB + yT) / 2),
+                        CGPoint(x: b, y: max(yT - s * 0.12, yc[r + 1]))]
+            }
+            // one is wider: a shelf in the gap between them, on the wider one's side of it
+            let room = max(0, yB - yT), y = abs(a) > abs(b) ? yB - min(s * 0.04, room * 0.8) : yT + min(s * 0.04, room * 0.8)
+            return [CGPoint(x: a, y: y), CGPoint(x: b, y: y)]
+        }
+        var pts: [CGPoint] = [CGPoint(x: right[0], y: top)]
+        for r in 0..<last { pts += between(right, r, 1) }
+        pts += [CGPoint(x: right[last], y: bottom), CGPoint(x: left[last], y: bottom)]
+        for r in stride(from: last - 1, through: 0, by: -1) { pts += between(left, r, -1).reversed() }
+        pts.append(CGPoint(x: left[0], y: top))
+        // points on a straight run add nothing
+        var kept: [CGPoint] = []
+        for (i, c) in pts.enumerated() {
+            let a = pts[(i + pts.count - 1) % pts.count], b = pts[(i + 1) % pts.count]
+            let cross = (c.x - a.x) * (b.y - c.y) - (c.y - a.y) * (b.x - c.x)
+            if abs(cross) > 0.5 { kept.append(c) }
+        }
+        if kept.count < 3 { kept = [CGPoint(x: right[0], y: top), CGPoint(x: right[last], y: bottom), CGPoint(x: left[last], y: bottom), CGPoint(x: left[0], y: top)] }
+        let big = Self.mix(s * 0.26, s * 0.13, Double(q)), m = kept.count
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: left[0] + r, y: top))
-        path.addLine(to: CGPoint(x: right[0] - r, y: top))
-        path.addQuadCurve(to: CGPoint(x: right[0], y: top - r), control: CGPoint(x: right[0], y: top))
-        // right side, going down: out at each row, in between rows
-        var side: [CGPoint] = [CGPoint(x: right[0], y: top - r)]
-        for row in 0..<n {
-            if n > 1 || sag > 0 { side.append(CGPoint(x: right[row] + sag, y: min(top - r, max(bottom + r, yc[row])))) }
-            if row < last { side.append(CGPoint(x: min(right[row], right[row + 1]) - pinch * waist(right[row], right[row + 1]), y: (yc[row] + yc[row + 1]) / 2)) }
+        let f = kept[m - 1], g = kept[0]
+        path.move(to: CGPoint(x: (f.x + g.x) / 2, y: (f.y + g.y) / 2))
+        for i in 0..<m {
+            let a = kept[(i + m - 1) % m], c = kept[i], b = kept[(i + 1) % m]
+            let r = min(big, hypot(c.x - a.x, c.y - a.y) * 0.45, hypot(b.x - c.x, b.y - c.y) * 0.45)
+            path.addArc(tangent1End: c, tangent2End: b, radius: r)
         }
-        side.append(CGPoint(x: right[last], y: bottom + r))
-        Self.smooth(path, through: side)
-        path.addQuadCurve(to: CGPoint(x: right[last] - r, y: bottom), control: CGPoint(x: right[last], y: bottom))
-        // bottom, going left: it hangs a little while there is air in it
-        Self.smooth(path, through: [CGPoint(x: right[last] - r, y: bottom), CGPoint(x: (left[last] + right[last]) / 2, y: bottom - sag),
-                                    CGPoint(x: left[last] + r, y: bottom)])
-        path.addQuadCurve(to: CGPoint(x: left[last], y: bottom + r), control: CGPoint(x: left[last], y: bottom))
-        // left side, going up
-        var up: [CGPoint] = [CGPoint(x: left[last], y: bottom + r)]
-        for row in stride(from: last, through: 0, by: -1) {
-            if n > 1 || sag > 0 { up.append(CGPoint(x: left[row] - sag, y: min(top - r, max(bottom + r, yc[row])))) }
-            if row > 0 { up.append(CGPoint(x: max(left[row], left[row - 1]) + pinch * waist(left[row], left[row - 1]), y: (yc[row] + yc[row - 1]) / 2)) }
-        }
-        up.append(CGPoint(x: left[0], y: top - r))
-        Self.smooth(path, through: up)
-        path.addQuadCurve(to: CGPoint(x: left[0] + r, y: top), control: CGPoint(x: left[0], y: top))
         path.closeSubpath()
         return path
     }
@@ -560,22 +573,17 @@ final class SealStage {
         }
     }
 
-    /// How much of the pinch is left between two rows: all of it when they are as wide as each other,
-    /// little when one is already narrower (the step between them is the waist; the plastic never crosses a file).
-    private func waist(_ a: CGFloat, _ b: CGFloat) -> CGFloat { max(0.15, 1 - abs(a - b) / (s * 0.12)) }
-
-    /// Folds in the plastic where it has been pulled in: short lines from each pinch and corner.
+    /// Folds in the plastic where it has been pulled in: short lines from each notch and corner.
     private func creasePath(left: [CGFloat], right: [CGFloat], top: CGFloat, bottom: CGFloat, yc: [CGFloat], p: Double) -> CGPath {
         let path = CGMutablePath()
-        let q = CGFloat(min(1, p)), pinch = q * s * 0.10, len = s * 0.3 * q, last = yc.count - 1
+        let q = CGFloat(min(1, max(0, p))), len = s * 0.3 * q, last = yc.count - 1
         for row in 0..<last {
-            let y = (yc[row] + yc[row + 1]) / 2
-            for (sign, x) in [(CGFloat(1), min(right[row], right[row + 1]) - pinch * waist(right[row], right[row + 1])),
-                              (CGFloat(-1), max(left[row], left[row + 1]) + pinch * waist(left[row], left[row + 1]))] {
+            let y = (yc[row] - rowTall[row] / 2 + yc[row + 1] + rowTall[row + 1] / 2) / 2
+            for (sign, a, b) in [(CGFloat(1), right[row], right[row + 1]), (CGFloat(-1), left[row], left[row + 1])] where abs(a - b) < s * 0.12 {
+                // along the gap between the rows, where there is no file to cross
+                let x = (sign > 0 ? min(a, b) : max(a, b)) - sign * q * s * 0.045
                 path.move(to: CGPoint(x: x - sign * 2, y: y))
-                path.addLine(to: CGPoint(x: x - sign * len, y: y + s * 0.05))
-                path.move(to: CGPoint(x: x - sign * 2, y: y))
-                path.addLine(to: CGPoint(x: x - sign * len * 0.7, y: y - s * 0.07))
+                path.addLine(to: CGPoint(x: x - sign * len, y: y))
             }
         }
         // short at the corners, so one big file isn't crossed out
