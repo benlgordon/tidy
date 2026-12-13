@@ -339,6 +339,15 @@ struct SettingsView: View {
                 Text("The card shows each screenshot the moment you take it, in place of macOS's thumbnail in the corner (which holds a shot about 5 seconds before saving it). Drag the picture anywhere, click it to see the file. Off: macOS's thumbnail comes back.")
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
+            Section {
+                Toggle("Show the zip as the sealed bag", isOn: $model.sealBagIcon)
+                Toggle("Move the files to the Trash once they're sealed", isOn: $model.sealTrashesOriginals)
+            } header: {
+                Text("Vacuum Seal")
+            } footer: {
+                Text("Select files in Finder, then right-click and choose Services, Vacuum Seal into Zip, or click Seal in Tidy's menu. They go into one zip in the same folder, shown as the sealed bag on this Mac; it opens like any zip. The files move to the Trash, and Undo brings them back.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
             Section("Folders") {
                 LabeledContent("Downloads", value: Self.short(model.env.downloads))
                 LabeledContent("Screenshots", value: Self.short(model.env.screenshots))

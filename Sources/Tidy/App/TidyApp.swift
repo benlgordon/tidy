@@ -54,9 +54,20 @@ struct TidyApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let sealService = SealService()
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = Dev.args
         #if TIDY_DEV
+        if let i = args.firstIndex(of: "--film-seal"), i + 1 < args.count {
+            SealStage.film(to: URL(fileURLWithPath: args[i + 1]), spec: Dev.env("TIDY_SEAL_FILM") ?? "", pictures: Dev.env("TIDY_SEAL_IMAGES") ?? "")
+            return
+        }
+        if let i = args.firstIndex(of: "--preview-seal"), i + 1 < args.count {
+            // the vacuum seal at a run of moments, drawn into pictures off screen; nothing else starts
+            SealStage.preview(to: URL(fileURLWithPath: args[i + 1]), count: Int(Dev.env("TIDY_SEAL_COUNT") ?? "") ?? 6)
+            return
+        }
         if let i = args.firstIndex(of: "--preview-notch"), i + 1 < args.count {
             // every state of the notch drawn into a picture, off screen; nothing else starts
             NotchPreview.run(image: URL(fileURLWithPath: args[i + 1]))
@@ -246,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         NSApp.setActivationPolicy(.regular)
+        // Finder's Services menu: Vacuum Seal into Zip
+        NSApp.servicesProvider = sealService
         // TIDY_HIDE=1: a demo copy stays out of sight (its windows can still be captured for checks)
         if Dev.env("TIDY_HIDE") != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NSApp.hide(nil) }
@@ -293,8 +306,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { MainActor.assumeIsolated { AppModel.shared.openCleanup(AppModel.shared.env.downloads) } }
-        return true
+        // `flag` can't be trusted: the notch's panels count as visible windows. So look for a real one,
+        // and always answer false, or SwiftUI opens its own (empty) Settings scene on the click.
+        MainActor.assumeIsolated {
+            let real = sender.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) && !($0 is NSPanel) && !$0.isMiniaturized }
+            if let w = real.first(where: \.isMainWindow) ?? real.first {
+                w.makeKeyAndOrderFront(nil)
+            } else if let mini = sender.windows.first(where: { $0.isMiniaturized && $0.styleMask.contains(.titled) }) {
+                mini.deminiaturize(nil)
+            } else {
+                AppModel.shared.openCleanup(AppModel.shared.env.downloads)
+            }
+            sender.activate()
+        }
+        return false
     }
 }
 

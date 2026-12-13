@@ -68,6 +68,16 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
   <key>NSAppleEventsUsageDescription</key><string>Tidy closes duplicate Finder windows and arranges the rest.</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSServices</key>
+  <array>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Vacuum Seal into Zip</string></dict>
+      <key>NSMessage</key><string>vacuumSeal</string>
+      <key>NSPortName</key><string>Tidy</string>
+      <key>NSSendFileTypes</key><array><string>public.item</string></array>
+      <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
+    </dict>
+  </array>
   <key>NSHumanReadableCopyright</key><string>© 2026 Ben Louis</string>
   ${UPDATE_KEYS}
   <key>SUEnableAutomaticChecks</key><false/>

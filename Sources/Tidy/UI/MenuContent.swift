@@ -44,6 +44,9 @@ struct MenuContent: View {
                     else { model.openCleanup(model.env.downloads); WindowManager.shared.session?.pane = .windows }
                 }
                 Divider().padding(.leading, 40)
+                ToolRow(symbol: "archivebox", title: "Vacuum Seal", detail: "Selected files into a zip",
+                        button: "Seal", shortcut: nil) { VacuumSeal.sealSelection() } open: { VacuumSeal.sealSelection() }
+                Divider().padding(.leading, 40)
                 ToolRow(symbol: "note.text", title: "Notes", detail: "Into folders",
                         button: "Open", shortcut: nil) { WindowManager.shared.showNotes() } open: { WindowManager.shared.showNotes() }
             }

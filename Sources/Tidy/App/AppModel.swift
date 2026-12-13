@@ -102,6 +102,14 @@ final class AppModel {
     var notchRecents: Bool {
         didSet { env.defaults.set(notchRecents, forKey: "notchRecents"); Notch.shared.apply() }
     }
+    /// Vacuum Seal into Zip moves the files it sealed to the Trash, leaving only the zip.
+    var sealTrashesOriginals: Bool {
+        didSet { env.defaults.set(sealTrashesOriginals, forKey: "sealTrashesOriginals") }
+    }
+    /// The zip keeps the sealed bag as its icon in Finder.
+    var sealBagIcon: Bool {
+        didSet { env.defaults.set(sealBagIcon, forKey: "sealBagIcon") }
+    }
     var sortDelay: Double {
         didSet { env.defaults.set(sortDelay, forKey: "sortDelay"); sorter?.delay = sortDelay }
     }
@@ -128,6 +136,8 @@ final class AppModel {
         notchCharacter = d.object(forKey: "notchCharacter") as? Bool ?? true
         notchRecents = d.object(forKey: "notchRecents") as? Bool ?? true
         notchRest = d.object(forKey: "notchRest") as? Bool ?? true
+        sealTrashesOriginals = d.object(forKey: "sealTrashesOriginals") as? Bool ?? true
+        sealBagIcon = d.object(forKey: "sealBagIcon") as? Bool ?? true
         sortDelay = d.object(forKey: "sortDelay") as? Double ?? 30
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         recent = Array(history.runs.prefix(30))

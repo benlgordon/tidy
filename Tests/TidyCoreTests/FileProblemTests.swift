@@ -27,8 +27,8 @@ import Testing
         FileProblem.log = { logged.append($0) }
         defer { FileProblem.log = nil }
         _ = FileProblem.plain(permission(), name: "x.png", action: .trash)
-        #expect(logged.count == 1)
-        #expect(logged[0].contains("NSCocoaErrorDomain 513") && logged[0].contains("POSIX 1 EPERM"))
+        // the sink is shared and tests run side by side: other tests' problems may land here too
+        #expect(logged.contains { $0.contains("NSCocoaErrorDomain 513") && $0.contains("POSIX 1 EPERM") })
         #expect(FileProblem.isPermission(permission()) && !FileProblem.isPermission(NSError(domain: NSCocoaErrorDomain, code: 4)))
     }
 }
