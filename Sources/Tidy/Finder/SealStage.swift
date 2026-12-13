@@ -364,7 +364,7 @@ final class SealStage {
         bagFill.opacity = Float(b)
         bagEdge.opacity = Float(b)
         // on screen the plastic has body: what's behind it in the window doesn't read through
-        bagFill.fillColor = setup.forIcon ? NSColor(white: 0.62, alpha: 0.34).cgColor : NSColor(white: 0.15 + 0.04 * p, alpha: 0.94).cgColor
+        bagFill.fillColor = setup.forIcon ? NSColor(white: 0.62, alpha: 0.34).cgColor : NSColor(white: 0.15 + 0.04 * p, alpha: 1).cgColor
 
         let sh = CGMutablePath()
         // two short glints of light on the plastic, tucked into the top left corner
@@ -398,7 +398,9 @@ final class SealStage {
             // one move: the packet shrinks on its way into the zip's own place in the window, and is the zip when it lands
             let fly = u >= 0 ? Self.ease(u / T.fly) : 0, q = local(land)
             k *= Self.mix(1, Self.iconFill / tightExtent * size / s, fly)
-            packet.position = CGPoint(x: Self.mix(c.x, q.x, fly), y: Self.mix(c.y, q.y, fly) + s * 0.3 * CGFloat(sin(Double.pi * fly)))
+            // a small rise on the way when the zip is somewhere else; none when it is right here
+            let rise = min(s * 0.3, hypot(q.x - c.x, q.y - c.y) * 0.25)
+            packet.position = CGPoint(x: Self.mix(c.x, q.x, fly), y: Self.mix(c.y, q.y, fly) + rise * CGFloat(sin(Double.pi * fly)))
             packet.transform = CATransform3DMakeScale(k, k, 1)
             packet.opacity = Float(u >= 0 ? 1 - Self.ease((u - T.fly) / 0.10) : 1)
             let zk = size / s * (1 + 0.06 * CGFloat(Self.spring(u - T.fly) - Self.spring(u - T.fly - 0.08)))

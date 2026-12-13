@@ -81,7 +81,7 @@ enum VacuumSeal {
             }
         }
 
-        let result = await Task.detached(priority: .userInitiated) { run(items: items, parent: parent) }.value
+        let result = await Task.detached(priority: .userInitiated) { run(items: items, parent: parent, name: name) }.value
         guard case .success(let made) = result else {
             stage?.cancel()
             if case .failure(let why) = result { log.error("seal failed: \(why.text, privacy: .public)") }
@@ -92,6 +92,14 @@ enum VacuumSeal {
 
         // the zip is whole (still under a hidden name): now the files can go into it for real
         if let bag { NSWorkspace.shared.setIcon(bag, forFile: made.file.path, options: []) }
+        // where, in Finder's own terms, the middle of the packet is: one of the files says how Finder's
+        // places map to the screen, while it is still there
+        var spot: CGPoint?
+        if let stage, stage.setup.holdAir, let first = shown.first, let f = found?.frames[first.path],
+           let p = await Task.detached(operation: { finderPlace(of: first) }).value {
+            let c = stage.setup.center
+            spot = CGPoint(x: (p.x + c.x - f.midX).rounded(), y: (p.y + f.midY - c.y).rounded())
+        }
         var trashed: [(from: URL, to: URL)] = []
         if AppModel.shared.sealTrashesOriginals {
             for it in items {
@@ -104,10 +112,18 @@ enum VacuumSeal {
             stage.airReady()
             try? await Task.sleep(for: .seconds(stage.untilTight()))
         }
-        do { try fm.moveItem(at: made.file, to: archive) } catch {
+        // the zip comes into being under the tight packet, exactly where it will shrink to: Finder itself
+        // puts it there, so it is never seen anywhere else first
+        var placed = false
+        if let spot {
+            let from = made.file
+            placed = await Task.detached { finderMove(from, into: parent, at: spot) }.value && fm.fileExists(atPath: archive.path)
+        }
+        let nest = made.file.deletingLastPathComponent()
+        defer { try? fm.removeItem(at: nest) }
+        do { if !placed { try fm.moveItem(at: made.file, to: archive) } } catch {
             stage?.cancel()
             for t in trashed { try? fm.moveItem(at: t.to, to: t.from) }
-            try? fm.removeItem(at: made.file)
             HUD.shared.show(symbol: "exclamationmark.triangle", text: "Couldn't make the zip", action: "", hold: 4, run: nil)
             return
         }
@@ -143,9 +159,14 @@ enum VacuumSeal {
     struct Failure: Error { let text: String }
 
     /// Zips into a hidden name first, so Finder never shows half a zip, then gives it its name.
-    nonisolated private static func run(items: [URL], parent: URL) -> Result<(before: Int64, after: Int64, file: URL), Failure> {
+    nonisolated private static func run(items: [URL], parent: URL, name: String) -> Result<(before: Int64, after: Int64, file: URL), Failure> {
         let fm = FileManager.default
-        let temp = ".tidy-seal-\(UUID().uuidString.prefix(8)).zip"
+        // under its real name inside a hidden folder, so Finder can move it into place as it is
+        let nest = ".tidy-seal-\(UUID().uuidString.prefix(8))"
+        guard (try? fm.createDirectory(at: parent.appendingPathComponent(nest), withIntermediateDirectories: false)) != nil else {
+            return .failure(Failure(text: "couldn't make room for the zip"))
+        }
+        let temp = nest + "/" + name
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
         p.currentDirectoryURL = parent
@@ -153,16 +174,52 @@ enum VacuumSeal {
         let err = Pipe()
         p.standardOutput = FileHandle.nullDevice
         p.standardError = err
-        do { try p.run() } catch { return .failure(Failure(text: "zip didn't start")) }
+        do { try p.run() } catch {
+            try? fm.removeItem(at: parent.appendingPathComponent(nest))
+            return .failure(Failure(text: "zip didn't start"))
+        }
         let said = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         p.waitUntilExit()
         let made = parent.appendingPathComponent(temp)
         guard p.terminationStatus == 0, fm.fileExists(atPath: made.path) else {
-            try? fm.removeItem(at: made)
+            try? fm.removeItem(at: parent.appendingPathComponent(nest))
             return .failure(Failure(text: "zip exit \(p.terminationStatus) \(said.prefix(200))"))
         }
         let after = ((try? fm.attributesOfItem(atPath: made.path))?[.size] as? NSNumber)?.int64Value ?? 0
         return .success((bytes(of: items), after, made))
+    }
+
+    /// Where Finder has a file's icon, in its own terms for the folder's window.
+    nonisolated private static func finderPlace(of file: URL) -> CGPoint? {
+        let src = """
+        on run argv
+            set f to (POSIX file (item 1 of argv)) as alias
+            tell application "Finder" to set p to position of (item f)
+            return ((item 1 of p) as text) & "," & ((item 2 of p) as text)
+        end run
+        """
+        guard case .success(let out) = FinderScript.run(src, args: [file.path]) else { return nil }
+        let n = out.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ",").compactMap { Double($0) }
+        return n.count == 2 && n[0] >= 0 ? CGPoint(x: n[0], y: n[1]) : nil
+    }
+
+    /// Has Finder move a file into a folder with its icon at `spot`, and select it.
+    nonisolated private static func finderMove(_ file: URL, into folder: URL, at spot: CGPoint) -> Bool {
+        let src = """
+        on run argv
+            set f to (POSIX file (item 1 of argv)) as alias
+            set d to (POSIX file (item 2 of argv)) as alias
+            tell application "Finder"
+                set r to move f to d positioned at {{(item 3 of argv) as integer, (item 4 of argv) as integer}}
+                try
+                    set selection to {r}
+                end try
+            end tell
+            return "ok"
+        end run
+        """
+        if case .success = FinderScript.run(src, args: [file.path, folder.path, String(Int(spot.x)), String(Int(spot.y))]) { return true }
+        return false
     }
 
     nonisolated private static func bytes(of items: [URL]) -> Int64 {
