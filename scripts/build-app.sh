@@ -77,6 +77,22 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
       <key>NSSendFileTypes</key><array><string>public.item</string></array>
       <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
     </dict>
+    <dict>
+      <key>NSMenuItem</key><dict><key>default</key><string>Unseal with Tidy</string></dict>
+      <key>NSMessage</key><string>unseal</string>
+      <key>NSPortName</key><string>Tidy</string>
+      <key>NSSendFileTypes</key><array><string>public.zip-archive</string></array>
+      <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><string>com.apple.finder</string></dict>
+    </dict>
+  </array>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Zip archive</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>LSItemContentTypes</key><array><string>public.zip-archive</string></array>
+    </dict>
   </array>
   <key>NSHumanReadableCopyright</key><string>© 2026 Ben Louis</string>
   ${UPDATE_KEYS}

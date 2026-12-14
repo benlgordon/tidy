@@ -661,7 +661,8 @@ final class SealStage {
     func cancel() {
         timer?.invalidate(); timer = nil
         window?.orderOut(nil); window = nil
-        finished = nil
+        let f = finished; finished = nil
+        f?()
     }
 
     private func tick() {

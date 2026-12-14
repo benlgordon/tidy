@@ -54,6 +54,8 @@ final class NotchModel {
     var query = ""
     var searchedFor = ""
     var results: [URL] = []
+    /// The magnet is off its hook, in hand.
+    var magnetOut = false
     /// The files in the row right now.
     var shownFiles: [URL] { searching && !searchedFor.isEmpty ? results : recents }
 }
@@ -86,6 +88,11 @@ enum Island {
     static func underRowWidth(_ folders: Int) -> CGFloat {
         chip.height + (folders == 0 ? 0 : chipGap + foldersWidth(folders))
     }
+    /// The magnet charm hangs from the shape's lower edge, this far in from its right side.
+    static let charmHeight: CGFloat = 34
+    static let charmInset: CGFloat = 70
+    /// How far its ring reaches up into the black, so it reads as hooked on.
+    static let charmHook: CGFloat = 5
     /// The room beside the camera housing where the mark rests.
     static let wing: CGFloat = 34
 
@@ -338,10 +345,36 @@ final class Notch {
                       width: s.width + 2 * Island.flare, height: s.height + 2)
     }
 
-    /// The pointer is really on the shape (SwiftUI's hover flag can stick).
-    var pointerOnIsland: Bool {
-        model.mode != .closed && islandFrame.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation)
+    /// Where the magnet charm hangs under the open shape, in screen coordinates.
+    var charmFrame: CGRect {
+        let s = Island.size(model), h = Island.charmHeight, w = h * MagnetArt.aspect
+        return CGRect(x: screenFrame.midX + s.width / 2 - Island.charmInset - w / 2, y: screenFrame.maxY - s.height + Island.charmHook - h, width: w, height: h)
     }
+
+    var showsCharm: Bool { model.mode == .recents && !model.magnetOut && !model.searching }
+
+    /// The pointer is really on the shape (SwiftUI's hover flag can stick), or on the charm under it.
+    var pointerOnIsland: Bool {
+        guard model.mode != .closed else { return false }
+        let p = NSEvent.mouseLocation
+        return islandFrame.insetBy(dx: -12, dy: -12).contains(p) || (showsCharm && charmFrame.insetBy(dx: -14, dy: -14).contains(p))
+    }
+
+    // MARK: the magnet
+
+    /// The charm was clicked: it comes off its hook and the shape goes back in.
+    func takeMagnet() {
+        guard showsCharm else { return }
+        let f = charmFrame
+        Magnet.shared.pickUp(from: CGPoint(x: f.midX, y: f.maxY - 4))
+    }
+
+    func magnetTaken() {
+        model.magnetOut = true
+        if model.mode == .recents { set(.closed) }
+    }
+
+    func magnetBack() { model.magnetOut = false }
 
     private func pointerTick() {
         let on = pointerOnIsland
@@ -394,6 +427,16 @@ final class Notch {
         }
         hold(.note, seconds: seconds)
         return true
+    }
+
+    /// A file the note is showing got its real name: the note says so, and hands out the file under it.
+    func renamed(_ old: URL, to new: URL) {
+        guard model.mode == .note, model.noteFile == old else { return }
+        let m = model, folder = new.deletingLastPathComponent().lastPathComponent
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) {
+            m.noteText = "\(new.lastPathComponent) \u{2192} \(folder)"
+            m.noteFile = new
+        }
     }
 
     func closeNote() {
@@ -449,10 +492,28 @@ final class Notch {
 
     // MARK: recent files
 
+    /// The notch is switched on at all.
+    var isOn: Bool { enabled }
+    /// Is the question up right now?
+    var isAsking: Bool { model.mode == .ask || model.mode == .working }
+
+    /// The newest three screenshots Tidy put away in the last hour, newest first.
+    static func freshShots(among files: [URL], now: Date = Date()) -> [URL] {
+        let folder = Category.screenshots.folderName
+        return files.filter { u in
+            guard u.deletingLastPathComponent().lastPathComponent == folder,
+                  let made = (try? u.resourceValues(forKeys: [.creationDateKey]))?.creationDate else { return false }
+            return now.timeIntervalSince(made) < 3600
+        }.prefix(3).map { $0 }
+    }
+
     private func openRecents() {
         guard enabled, AppModel.shared.notchRecents, model.mode == .closed else { return }
         let runs = AppModel.shared.history.runs
-        let files = Recents.files(in: runs, limit: 15)
+        var files = Recents.files(in: runs, limit: 15)
+        // the shelf: screenshots from the last hour come first, ready to drag into a chat or an email
+        let shots = Self.freshShots(among: files)
+        if !shots.isEmpty { files = shots + files.filter { !shots.contains($0) } }
         let folders = files.isEmpty ? [] : Recents.folders(in: runs, limit: 3)   // three fit beside the search button
         let m = model
         awaySince = nil
@@ -504,7 +565,8 @@ final class Notch {
     func search(_ text: String) {
         searchTask?.cancel()
         let q = FileSearch.cleaned(text)
-        guard model.searching, !q.isEmpty else {
+        // one letter matches nearly every file on the Mac: the search starts at two
+        guard model.searching, q.count >= 2 else {
             stopQuery()
             if !model.searchedFor.isEmpty { withAnimation(.easeOut(duration: 0.18)) { model.searchedFor = ""; model.results = [] } }
             return
@@ -657,6 +719,12 @@ final class Notch {
         let urls = (pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         let receivers = urls.isEmpty ? ((pb.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver]) ?? []) : []
         guard !urls.isEmpty || !receivers.isEmpty else { return false }
+        // Option held as they land: one zip of them all, in place of putting each away
+        if !urls.isEmpty, NSEvent.modifierFlags.contains(.option) {
+            set(.closed)
+            VacuumSeal.seal(urls)
+            return true
+        }
         dropping = true
         let m = model
         set(.working) { m.workingText = "Putting away\u{2026}"; m.mood = .eat }
@@ -679,11 +747,11 @@ final class Notch {
         let runs = o.runs
         if o.filed == 1, let last = o.last {
             note(symbol: last.symbol, text: "\(last.name) \u{2192} \(last.folder)", action: "Undo", hold: 6,
-                 run: { for r in runs { AppModel.shared.undo(r) } }, file: last.url)
+                 run: { for r in runs { AppModel.shared.undo(AppModel.shared.latest(r)) } }, file: last.url)
         } else if o.filed > 1 {
             note(symbol: "sparkles", text: "\(Fmt.count(o.filed, "file")) put away", action: "Undo", hold: 6, run: {
                 var n = 0
-                for r in runs { n += AppModel.shared.undo(r, quiet: true).restored }
+                for r in runs { n += AppModel.shared.undo(AppModel.shared.latest(r), quiet: true).restored }
                 HUD.shared.show(symbol: "arrow.uturn.backward", text: n == 1 ? "Put back" : "Put back \(n) items", undo: nil)
             })
         } else if o.screenshots > 0 {

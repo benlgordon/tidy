@@ -50,6 +50,21 @@ public final class History: @unchecked Sendable {
         save()
     }
 
+    /// Replaces a run already in the log (more was done to the same file since); its undone mark stays.
+    public func update(_ run: Run) {
+        lock.lock(); defer { lock.unlock() }
+        guard let i = runs.firstIndex(where: { $0.id == run.id }) else { return }
+        var r = run
+        r.undone = runs[i].undone
+        runs[i] = r
+        save()
+    }
+
+    public func run(_ id: UUID) -> Run? {
+        lock.lock(); defer { lock.unlock() }
+        return runs.first { $0.id == id }
+    }
+
     public func markUndone(_ id: UUID) {
         lock.lock(); defer { lock.unlock() }
         if let i = runs.firstIndex(where: { $0.id == id }) { runs[i].undone = true }

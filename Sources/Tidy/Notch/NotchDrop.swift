@@ -20,6 +20,8 @@ enum NotchDrop {
         var failed = 0
         /// Screenshots dragged straight out of macOS's thumbnail; the thumbnail watcher keeps those.
         var screenshots = 0
+        /// Files put away under the name they came with, to be given a real one afterwards.
+        var toName: [(run: Run, url: URL, root: URL)] = []
     }
 
     static var roots: [URL] {
@@ -45,21 +47,36 @@ enum NotchDrop {
             }
         }
         if o.filed > 0 { AppModel.shared.refreshSummary(force: true) }
+        nameAfter(o.toName)
         return o
     }
 
-    /// Renames (if the name says nothing) and moves one loose file into its folder under `root`.
+    /// Reading a file to name it takes seconds; putting it away takes none. So the file is in its
+    /// folder at once, and its real name follows: same history entry, same Undo.
+    private static func nameAfter(_ list: [(run: Run, url: URL, root: URL)]) {
+        guard !list.isEmpty else { return }
+        Task { @MainActor in
+            for item in list {
+                guard let better = await betterName(for: item.url) else { continue }
+                let app = AppModel.shared
+                var run = app.latest(item.run)
+                // undone or moved on in the meantime: leave it be
+                guard !run.undone, run.ops.last?.to == item.url.path, FileManager.default.fileExists(atPath: item.url.path),
+                      let (op, dst) = try? Mover(root: item.root, trasher: app.env.trasher).rename(item.url, to: better) else { continue }
+                run.ops.append(op)
+                app.amend(run)
+                Notch.shared.renamed(item.url, to: dst)
+            }
+        }
+    }
+
+    /// Moves one loose file into its folder under `root`; a name that says nothing is replaced after.
     private static func put(_ url: URL, in root: URL, into o: inout Outcome) async {
         let app = AppModel.shared
         let mover = Mover(root: root, trasher: app.env.trasher)
         let original = url.lastPathComponent
         var ops: [TidyCore.Operation] = []
-        var current = url
-        if let better = await betterName(for: url), FileManager.default.fileExists(atPath: url.path),
-           let (op, dst) = try? mover.rename(url, to: better) {
-            ops.append(op)
-            current = dst
-        }
+        let current = url
         let rv = try? current.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey])
         let isDir = rv?.isDirectory ?? false, isPackage = rv?.isPackage ?? false
         let name = current.lastPathComponent
@@ -81,6 +98,7 @@ enum NotchDrop {
         o.filed += 1
         let landed = ops.last?.to.map { URL(fileURLWithPath: $0) } ?? current
         o.last = (landed.lastPathComponent, cat.folderName, cat.symbol, landed)
+        o.toName.append((run, landed, root))
     }
 
     /// A real name for a file whose name says nothing, read from the file on this Mac. nil: keep it.
@@ -117,7 +135,22 @@ enum NotchDrop {
         }
         // an app that never delivers doesn't hold the notch open
         for _ in 0..<150 where !box.done { try? await Task.sleep(for: .milliseconds(100)) }
-        return box.urls
+        let got = box.urls
+        if !box.done {
+            // a big attachment still being written: it is put away when it lands, not left in the temp folder
+            Task { @MainActor in
+                for _ in 0..<600 where !box.done { try? await Task.sleep(for: .seconds(1)) }
+                let late = box.urls.filter { !got.contains($0) }
+                guard !late.isEmpty else { return }
+                let o = await file(promised: late)
+                if let last = o.last {
+                    HUD.shared.show(symbol: last.symbol, text: "\(last.name) \u{2192} \(last.folder)", file: last.url) {
+                        for r in o.runs { AppModel.shared.undo(AppModel.shared.latest(r)) }
+                    }
+                }
+            }
+        }
+        return got
     }
 
     final class PromiseBox: @unchecked Sendable {
@@ -141,8 +174,7 @@ enum NotchDrop {
         for tmp in urls {
             let rv = try? tmp.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .fileSizeKey])
             let isDir = rv?.isDirectory ?? false, isPackage = rv?.isPackage ?? false
-            var name = tmp.lastPathComponent
-            if let better = await betterName(for: tmp) { name = better }
+            let name = tmp.lastPathComponent
             let ext = Rules.splitExt(name, isDirectory: isDir).ext
             guard Safety.isSafeName(name),
                   let cat = Rules.category(name: name, ext: ext, isDirectory: isDir, isPackage: isPackage, isScreenCapture: false) else {
@@ -165,6 +197,7 @@ enum NotchDrop {
                 o.runs.append(run)
                 o.filed += 1
                 o.last = (dst.lastPathComponent, cat.folderName, cat.symbol, dst)
+                o.toName.append((run, dst, root))
             } catch {
                 FileProblem.log?("notch drop \(name): \(error.localizedDescription)")
                 o.failed += 1
@@ -173,6 +206,7 @@ enum NotchDrop {
         // the temp folder goes once it's empty; a file that couldn't be moved stays there, never deleted
         if let first = urls.first { rmdir(first.deletingLastPathComponent().path) }
         if o.filed > 0 { app.refreshSummary(force: true) }
+        nameAfter(o.toName)
         return o
     }
 }

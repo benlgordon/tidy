@@ -106,6 +106,10 @@ final class AppModel {
     var sealTrashesOriginals: Bool {
         didSet { env.defaults.set(sealTrashesOriginals, forKey: "sealTrashesOriginals") }
     }
+    /// Once a week the notch offers to clear old installers and duplicates from Downloads.
+    var weeklyNote: Bool {
+        didSet { env.defaults.set(weeklyNote, forKey: "weeklyNote") }
+    }
     /// The zip keeps the sealed bag as its icon in Finder.
     var sealBagIcon: Bool {
         didSet { env.defaults.set(sealBagIcon, forKey: "sealBagIcon") }
@@ -138,6 +142,7 @@ final class AppModel {
         notchRest = d.object(forKey: "notchRest") as? Bool ?? true
         sealTrashesOriginals = d.object(forKey: "sealTrashesOriginals") as? Bool ?? true
         sealBagIcon = d.object(forKey: "sealBagIcon") as? Bool ?? true
+        weeklyNote = d.object(forKey: "weeklyNote") as? Bool ?? true
         sortDelay = d.object(forKey: "sortDelay") as? Double ?? 30
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         recent = Array(history.runs.prefix(30))
@@ -279,6 +284,15 @@ final class AppModel {
         recent = Array(history.runs.prefix(30))
         if run.kind != .screenshotName { lastSummaryAt = nil }
     }
+
+    /// A run that had more done to it after it was recorded (a file named once it was put away).
+    func amend(_ run: Run) {
+        history.update(run)
+        recent = Array(history.runs.prefix(30))
+    }
+
+    /// The run as history has it now.
+    func latest(_ run: Run) -> Run { history.run(run.id) ?? run }
 
     private func didSort(_ run: Run, _ category: Category) {
         record(run)

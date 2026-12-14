@@ -24,6 +24,7 @@ final class DesktopKeeper {
     func ignore(_ names: [String]) { ignored.formUnion(names) }
 
     static let kinds: Set<Category> = [.screenshots, .screenRecordings]
+    static let captureExts: Set<String> = ["png", "jpg", "jpeg", "heic", "tiff", "tif", "gif", "pdf", "mov", "mp4", "m4v"]
 
     init(root: URL, mover: Mover, defaults: UserDefaults) {
         self.root = root
@@ -60,8 +61,9 @@ final class DesktopKeeper {
             if RenameFlow.inUse.contains(url.path) { continue }
             let name = url.lastPathComponent
             let ext = Rules.splitExt(name).ext
-            guard let cat = Rules.category(name: name, ext: ext, isDirectory: false, isPackage: false,
-                                           isScreenCapture: Metadata.read(url).isScreenCapture),
+            // only a picture or a recording can be a screen capture: nothing else is asked about
+            let shot = Self.captureExts.contains(ext) && Metadata.read(url).isScreenCapture
+            guard let cat = Rules.category(name: name, ext: ext, isDirectory: false, isPackage: false, isScreenCapture: shot),
                   Self.kinds.contains(cat) else { continue }
             let arrived = rv.addedToDirectoryDate ?? rv.creationDate ?? now
             guard now.timeIntervalSince(arrived) > after else { continue }

@@ -47,6 +47,15 @@ struct MenuContent: View {
                 ToolRow(symbol: "archivebox", title: "Vacuum Seal", detail: "Selected files into a zip",
                         button: "Seal", shortcut: nil) { VacuumSeal.sealSelection() } open: { VacuumSeal.sealSelection() }
                 Divider().padding(.leading, 40)
+                ToolRow(symbol: "shippingbox", title: "Unseal", detail: "Open the selected zip",
+                        button: "Open", shortcut: nil) { Unseal.openSelection() } open: { Unseal.openSelection() }
+                Divider().padding(.leading, 40)
+                ToolRow(symbol: "wind", title: "Dust", detail: "Files untouched for 3 months",
+                        button: "Look", shortcut: nil) { Dust.run() } open: { Dust.run() }
+                Divider().padding(.leading, 40)
+                ToolRow(symbol: "wand.and.stars", title: "Magnet", detail: "Every file of a kind at once",
+                        button: "Take", shortcut: nil) { Magnet.shared.pickUp() } open: { Magnet.shared.pickUp() }
+                Divider().padding(.leading, 40)
                 ToolRow(symbol: "note.text", title: "Notes", detail: "Into folders",
                         button: "Open", shortcut: nil) { WindowManager.shared.showNotes() } open: { WindowManager.shared.showNotes() }
             }

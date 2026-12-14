@@ -78,6 +78,9 @@ final class DownloadSorter {
         var firstSeen: Date
         var lastSize: Int64 = -1
         var stableSince: Date
+        /// A package's size, counted off the main thread; nil until the first count is in.
+        var counted: Int64?
+        var counting = false
     }
 
     init(root: URL, delay: TimeInterval, mover: Mover) {
@@ -123,7 +126,23 @@ final class DownloadSorter {
             let ext = Rules.splitExt(name, isDirectory: isDir).ext
             if rv.isSymbolicLink == true || (isDir && !isPackage) || Rules.partialExts.contains(ext) { pending[name] = nil; continue }
 
-            let size = isDir ? Scanner.folderSize(url).bytes : Int64(rv.fileSize ?? 0)
+            var size = Int64(rv.fileSize ?? 0)
+            if isDir {
+                // an app can hold a hundred thousand files: they are counted in the background, one count at a time
+                if !p.counting {
+                    pending[name]?.counting = true
+                    Task.detached(priority: .utility) { [weak self] in
+                        let bytes = Scanner.folderSize(url).bytes
+                        await MainActor.run {
+                            guard let self, self.pending[name] != nil else { return }
+                            self.pending[name]?.counted = bytes
+                            self.pending[name]?.counting = false
+                        }
+                    }
+                }
+                guard let counted = p.counted else { continue }
+                size = counted
+            }
             if size != p.lastSize {
                 pending[name]?.lastSize = size
                 pending[name]?.stableSince = now

@@ -340,6 +340,14 @@ struct SettingsView: View {
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             Section {
+                Toggle("Offer to clear Downloads once a week", isOn: $model.weeklyNote)
+            } header: {
+                Text("Weekly note")
+            } footer: {
+                Text("Once a week the notch says how many installers you've already installed, zips you've already opened and duplicates are in Downloads. One click sends them to the Trash, with Undo. Nothing goes without that click.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("Show the zip as the sealed bag", isOn: $model.sealBagIcon)
                 Toggle("Move the files to the Trash once they're sealed", isOn: $model.sealTrashesOriginals)
             } header: {

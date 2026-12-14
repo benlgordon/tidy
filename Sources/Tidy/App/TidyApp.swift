@@ -63,6 +63,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             SealStage.film(to: URL(fileURLWithPath: args[i + 1]), spec: Dev.env("TIDY_SEAL_FILM") ?? "", pictures: Dev.env("TIDY_SEAL_IMAGES") ?? "")
             return
         }
+        if let i = args.firstIndex(of: "--preview-magnet"), i + 1 < args.count {
+            MagnetArt.preview(to: URL(fileURLWithPath: args[i + 1]))
+            return
+        }
+        if let i = args.firstIndex(of: "--preview-dust"), i + 1 < args.count {
+            Dust.preview(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--features-check"), i + 2 < args.count {
+            Dust.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
+        }
+        if let i = args.firstIndex(of: "--magnet-check"), i + 3 < args.count {
+            Magnet.shared.check(file: URL(fileURLWithPath: args[i + 1]), to: args[i + 2], log: URL(fileURLWithPath: args[i + 3]))
+        }
         if let i = args.firstIndex(of: "--preview-seal"), i + 1 < args.count {
             // the vacuum seal at a run of moments, drawn into pictures off screen; nothing else starts
             SealStage.preview(to: URL(fileURLWithPath: args[i + 1]), count: Int(Dev.env("TIDY_SEAL_COUNT") ?? "") ?? 6)
@@ -259,6 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.regular)
         // Finder's Services menu: Vacuum Seal into Zip
         NSApp.servicesProvider = sealService
+        WeeklyNote.start()
         // TIDY_HIDE=1: a demo copy stays out of sight (its windows can still be captured for checks)
         if Dev.env("TIDY_HIDE") != nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NSApp.hide(nil) }
@@ -286,6 +301,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 AppModel.shared.openCleanup(AppModel.shared.env.downloads)
             }
         }
+    }
+
+    /// A zip opened with Tidy (Open With, or double-click where Tidy is the app chosen for zips): it unseals.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        Unseal.open(urls)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

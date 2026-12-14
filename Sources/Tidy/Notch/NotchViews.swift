@@ -62,6 +62,12 @@ struct IslandView: View {
                 .padding(.top, header)
                 .frame(width: size.width + 2 * Island.flare, height: size.height, alignment: .top)
                 .clipShape(shape)
+            if model.mode == .recents, !model.magnetOut, !model.searching {
+                // the magnet, hooked on the lower edge by its ring
+                MagnetCharm(still: model.freeze != nil)
+                    .offset(x: size.width / 2 - Island.charmInset, y: size.height - Island.charmHook)
+                    .transition(Self.swap)
+            }
             if model.mode == .peek {
                 // the whole shape takes the drop
                 DropCatcher()
@@ -309,6 +315,40 @@ struct RecentsRow: View {
                 .help(url.lastPathComponent)
             }
         }
+    }
+}
+
+/// The magnet charm where it hangs from the notch. It sways a little, the way something on a hook
+/// does; a click takes it.
+struct MagnetCharm: View {
+    var still = false
+    @State private var over = false
+
+    var body: some View {
+        let h = Island.charmHeight, pad = MagnetArt.pad(height: h)
+        let box = CGSize(width: h * MagnetArt.aspect + 2 * pad, height: h + 2 * pad)
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { tl in
+            let t = still ? 0 : tl.date.timeIntervalSinceReferenceDate
+            let sway = sin(t * 1.7) * (over ? 7.0 : 2.4)
+            Button {
+                Notch.shared.takeMagnet()
+            } label: {
+                Group {
+                    if let cg = MagnetArt.image(height: h, scale: 3, lit: over) {
+                        Image(decorative: cg, scale: 3).resizable().frame(width: box.width, height: box.height)
+                    }
+                }
+                .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+                // it turns about its ring
+                .rotationEffect(.degrees(sway), anchor: UnitPoint(x: 0.5, y: (pad + (1 - MagnetArt.hook.y) * h) / box.height))
+                .frame(width: h * MagnetArt.aspect, height: h)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+        }
+        .frame(width: Island.charmHeight * MagnetArt.aspect, height: Island.charmHeight)
+        .onHover { over = $0 }
+        .help("Magnet: take it, touch a file, and every file like it comes along")
     }
 }
 

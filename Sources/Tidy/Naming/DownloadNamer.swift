@@ -97,7 +97,7 @@ enum DocReader {
         } else if richExts.contains(ext) {
             let size = (try? url.resourceValues(forKeys: [.totalFileSizeKey]))?.totalFileSize ?? 0
             guard size <= maxRichBytes, let type = richType(ext), !looksLikeMarkup(url),
-                  let text = await MainActor.run(body: { (try? NSAttributedString(url: url, options: [.documentType: type], documentAttributes: nil))?.string }) else { return nil }
+                  let text = (try? NSAttributedString(url: url, options: [.documentType: type], documentAttributes: nil))?.string else { return nil }
             c.kind = "\(ext.uppercased()) document"
             c.text = String(text.prefix(4000))
             c.preview = await lookPreview(url)

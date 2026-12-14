@@ -21,7 +21,9 @@ enum VacuumSeal {
     /// From the menu: whatever is selected in Finder now.
     static func sealSelection() {
         guard !busy else { return }
+        busy = true
         Task {
+            defer { busy = false }
             let state = await finderState()
             guard let state else {
                 HUD.shared.show(symbol: "exclamationmark.triangle", text: "Tidy couldn't ask Finder what's selected", action: "", hold: 4, run: nil)
@@ -34,7 +36,11 @@ enum VacuumSeal {
     /// From Finder's Services menu: these files.
     static func seal(_ urls: [URL]) {
         guard !busy else { return }
-        Task { await seal(urls, state: await finderState() ?? FinderState()) }
+        busy = true
+        Task {
+            defer { busy = false }
+            await seal(urls, state: await finderState() ?? FinderState())
+        }
     }
 
     // MARK: the work
@@ -50,16 +56,15 @@ enum VacuumSeal {
             HUD.shared.show(symbol: "exclamationmark.triangle", text: "Those files aren't in one folder Tidy can write to", action: "", hold: 4, run: nil)
             return
         }
-        busy = true
-        defer { busy = false }
-
         let name = ZipSeal.archiveName(items: items) { fm.fileExists(atPath: parent.appendingPathComponent($0).path) }
         let archive = parent.appendingPathComponent(name)
         // the sealed packet itself is what's left: it becomes the zip's icon
         var shown = Array(items.prefix(SealStage.most))
         // icon view: where Finder draws each of them, and whether they sit in a tidy grid
         var found: FinderIcons.Found?, grid: Int?
-        if parent.path != AppModel.shared.env.desktop.standardizedFileURL.path, let first = shown.first, let f = FinderIcons.selection(holding: first) {
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        if parent.path != AppModel.shared.env.desktop.standardizedFileURL.path, let first = shown.first,
+           let f = await Task.detached(operation: { FinderIcons.selection(holding: first, top: top) }).value {
             let frames = shown.compactMap { f.frames[$0.path] }
             if frames.count == shown.count, frames.allSatisfy({ f.area.contains(CGPoint(x: $0.midX, y: $0.midY)) }) {
                 found = f
@@ -100,11 +105,18 @@ enum VacuumSeal {
             let c = stage.setup.center
             spot = CGPoint(x: (p.x + c.x - f.midX).rounded(), y: (p.y + f.midY - c.y).rounded())
         }
+        // through Tidy's own way to the Trash, which also works where the Desktop is in iCloud
         var trashed: [(from: URL, to: URL)] = []
+        var stayed = 0, untracked = 0
         if AppModel.shared.sealTrashesOriginals {
+            let trasher = AppModel.shared.env.trasher
             for it in items {
-                var landed: NSURL?
-                if (try? fm.trashItem(at: it, resultingItemURL: &landed)) != nil, let to = landed as URL? { trashed.append((it, to)) }
+                do {
+                    if let to = try trasher.trash(it) { trashed.append((it, to)) } else { untracked += 1 }
+                } catch {
+                    stayed += 1
+                    log.error("seal: \(it.lastPathComponent, privacy: .public) stayed: \(error.localizedDescription, privacy: .public)")
+                }
             }
         }
         // they have left the window, so the air goes out; the zip takes its name as the packet pulls tight
@@ -144,7 +156,7 @@ enum VacuumSeal {
         if inWindow, !placed {
             await select(archive)
             for _ in 0..<(stage?.landing == nil ? 8 : 0) {
-                if let f = FinderIcons.selection(holding: archive)?.frames[archive.path] {
+                if let f = await Task.detached(operation: { FinderIcons.selection(holding: archive, top: top) }).value?.frames[archive.path] {
                     stage?.landing = CGPoint(x: f.midX, y: f.midY)
                     stage?.landSize = f.width
                     break
@@ -156,10 +168,17 @@ enum VacuumSeal {
         await showOver?.value
         if !inWindow { await select(archive) }
 
-        let text = "\(name) \u{00B7} \(ZipSeal.sizes(before: sizes.before, after: sizes.after))"
+        var text = "\(name) \u{00B7} \(ZipSeal.sizes(before: sizes.before, after: sizes.after))"
+        if stayed > 0 { text += " \u{00B7} \(Fmt.count(stayed, "file")) stayed" }
         HUD.shared.show(symbol: "archivebox", text: text, file: archive) {
-            for t in trashed { try? fm.moveItem(at: t.to, to: t.from) }
-            try? fm.trashItem(at: archive, resultingItemURL: nil)
+            // the zip only goes once every file is back: it is never the last copy thrown away
+            var back = 0
+            for t in trashed where !fm.fileExists(atPath: t.from.path) && (try? fm.moveItem(at: t.to, to: t.from)) != nil { back += 1 }
+            if back == trashed.count && untracked == 0 {
+                _ = try? AppModel.shared.env.trasher.trash(archive)
+            } else {
+                HUD.shared.show(symbol: "exclamationmark.triangle", text: "Some files are still in the Trash. The zip was kept", action: "", hold: 5, run: nil)
+            }
         }
     }
 
@@ -316,9 +335,9 @@ enum VacuumSeal {
         for it in items {
             Task.detached(priority: .userInitiated) {
                 let req = QLThumbnailGenerator.Request(fileAt: it, size: CGSize(width: size, height: size), scale: 2, representationTypes: .all)
-                guard let rep = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req) else { return }
-                let img = rep.nsImage
-                await MainActor.run { box.images[it.path] = img }
+                // no preview: its icon, at once, so nothing waits on it
+                let img = (try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: req))?.nsImage
+                await MainActor.run { box.images[it.path] = img ?? NSWorkspace.shared.icon(forFile: it.path) }
             }
         }
         for _ in 0..<16 {
@@ -330,7 +349,7 @@ enum VacuumSeal {
 
     // MARK: Finder
 
-    private static func finderState() async -> FinderState? {
+    static func finderState() async -> FinderState? {
         let src = """
         set nl to (ASCII character 10)
         set sep to (ASCII character 9)
@@ -425,5 +444,11 @@ final class SealService: NSObject {
     @objc func vacuumSeal(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         let urls = (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         MainActor.assumeIsolated { VacuumSeal.seal(urls) }
+    }
+
+    /// Services > Unseal with Tidy, on a zip.
+    @objc func unseal(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let urls = (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        MainActor.assumeIsolated { Unseal.open(urls) }
     }
 }
