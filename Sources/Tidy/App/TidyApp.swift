@@ -74,6 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let i = args.firstIndex(of: "--features-check"), i + 2 < args.count {
             Dust.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
         }
+        if let i = args.firstIndex(of: "--pdf-check"), i + 2 < args.count {
+            MakePDF.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
+        }
         if let i = args.firstIndex(of: "--magnet-check"), i + 3 < args.count {
             Magnet.shared.check(file: URL(fileURLWithPath: args[i + 1]), to: args[i + 2], log: URL(fileURLWithPath: args[i + 3]))
         }

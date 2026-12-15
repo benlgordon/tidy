@@ -86,7 +86,9 @@ struct IslandView: View {
         case .closed:
             Color.clear
         case .peek:
-            line(mood: model.mood, symbol: "tray.and.arrow.down", title: "Drop to tidy", detail: "Named and put in its folder")
+            line(mood: model.mood, symbol: model.sealing ? "archivebox" : model.makingPDF ? "doc.richtext" : "tray.and.arrow.down",
+                 title: model.sealing ? "Drop to seal" : model.makingPDF ? "Drop to make a PDF" : "Drop to tidy",
+                 detail: model.sealing ? "One zip of them all" : model.makingPDF ? "One PDF of them all" : "Named and put in its folder")
                 .transition(Self.swap)
         case .working:
             line(mood: model.mood, symbol: "tray.and.arrow.down", title: model.workingText, detail: nil)

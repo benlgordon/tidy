@@ -350,6 +350,7 @@ struct SettingsView: View {
             Section {
                 Toggle("Show the zip as the sealed bag", isOn: $model.sealBagIcon)
                 Toggle("Move the files to the Trash once they're sealed", isOn: $model.sealTrashesOriginals)
+                Toggle("Double-click a zip to unseal it with Tidy", isOn: $model.opensZips)
             } header: {
                 Text("Vacuum Seal")
             } footer: {

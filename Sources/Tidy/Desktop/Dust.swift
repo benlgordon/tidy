@@ -54,7 +54,7 @@ enum Dust {
             }
             await settle(on: found.desktop)
             let n = found.all.count
-            let text = "\(Fmt.count(n, "file")) untouched for over \(Dusty.age(of: Date().addingTimeInterval(-Double(Dusty.days) * 86_400)))"
+            let text = "\(Fmt.count(n, "file")) untouched for over 3 months"
             var parts: [String] = []
             if !found.desktop.isEmpty { parts.append("\(found.desktop.count) on the Desktop") }
             if !found.downloads.isEmpty { parts.append("\(found.downloads.count) in Downloads") }

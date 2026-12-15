@@ -54,6 +54,10 @@ final class NotchModel {
     var query = ""
     var searchedFor = ""
     var results: [URL] = []
+    /// Option is held over the open shape: the drop makes one zip.
+    var sealing = false
+    /// Shift held over the notch: the drop becomes one PDF.
+    var makingPDF = false
     /// The magnet is off its hook, in hand.
     var magnetOut = false
     /// The files in the row right now.
@@ -679,6 +683,9 @@ final class Notch {
         }
         guard dragHasFiles else { return }
         let p = NSEvent.mouseLocation
+        let opt = NSEvent.modifierFlags.contains(.option), shift = !opt && NSEvent.modifierFlags.contains(.shift)
+        if model.sealing != opt { model.sealing = opt }
+        if model.makingPDF != shift { model.makingPDF = shift }
         if model.mode == .peek {
             if !model.targeted, !NotchLayout.isNear(p, screen: screenFrame, leaving: true) { set(.closed) }
         } else if model.mode == .closed {
@@ -705,6 +712,9 @@ final class Notch {
 
     func dropTargeted(_ on: Bool) {
         guard model.mode == .peek else { return }
+        let opt = NSEvent.modifierFlags.contains(.option), shift = !opt && NSEvent.modifierFlags.contains(.shift)
+        if model.sealing != opt { model.sealing = opt }
+        if model.makingPDF != shift { model.makingPDF = shift }
         withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
             model.targeted = on
             model.mood = on ? .open : .ready
@@ -723,6 +733,12 @@ final class Notch {
         if !urls.isEmpty, NSEvent.modifierFlags.contains(.option) {
             set(.closed)
             VacuumSeal.seal(urls)
+            return true
+        }
+        // Shift held: one PDF of the pictures and PDFs among them, and the files stay
+        if !urls.isEmpty, NSEvent.modifierFlags.contains(.shift) {
+            set(.closed)
+            MakePDF.make(urls)
             return true
         }
         dropping = true

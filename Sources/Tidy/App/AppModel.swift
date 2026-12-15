@@ -3,6 +3,7 @@ import Observation
 import ServiceManagement
 import SwiftUI
 import TidyCore
+import UniformTypeIdentifiers
 
 /// Paths and switches. Environment variables point Tidy at fake folders for tests and demos,
 /// so a test run never touches the real Downloads, Desktop or Trash.
@@ -110,6 +111,15 @@ final class AppModel {
     var weeklyNote: Bool {
         didSet { env.defaults.set(weeklyNote, forKey: "weeklyNote") }
     }
+    /// Double-clicking a zip in Finder opens it with Tidy, which unseals it. Off: Archive Utility, as macOS ships.
+    var opensZips: Bool {
+        didSet {
+            env.defaults.set(opensZips, forKey: "opensZips")
+            guard opensZips != oldValue, !env.isTest else { return }
+            let app = opensZips ? Bundle.main.bundleURL : URL(fileURLWithPath: "/System/Library/CoreServices/Applications/Archive Utility.app")
+            NSWorkspace.shared.setDefaultApplication(at: app, toOpen: .zip) { _ in }
+        }
+    }
     /// The zip keeps the sealed bag as its icon in Finder.
     var sealBagIcon: Bool {
         didSet { env.defaults.set(sealBagIcon, forKey: "sealBagIcon") }
@@ -143,6 +153,7 @@ final class AppModel {
         sealTrashesOriginals = d.object(forKey: "sealTrashesOriginals") as? Bool ?? true
         sealBagIcon = d.object(forKey: "sealBagIcon") as? Bool ?? true
         weeklyNote = d.object(forKey: "weeklyNote") as? Bool ?? true
+        opensZips = d.object(forKey: "opensZips") as? Bool ?? false
         sortDelay = d.object(forKey: "sortDelay") as? Double ?? 30
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         recent = Array(history.runs.prefix(30))

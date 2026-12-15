@@ -50,6 +50,9 @@ struct MenuContent: View {
                 ToolRow(symbol: "shippingbox", title: "Unseal", detail: "Open the selected zip",
                         button: "Open", shortcut: nil) { Unseal.openSelection() } open: { Unseal.openSelection() }
                 Divider().padding(.leading, 40)
+                ToolRow(symbol: "doc.richtext", title: "One PDF", detail: "Selected pictures and PDFs",
+                        button: "Make", shortcut: nil) { MakePDF.fromSelection() } open: { MakePDF.fromSelection() }
+                Divider().padding(.leading, 40)
                 ToolRow(symbol: "wind", title: "Dust", detail: "Files untouched for 3 months",
                         button: "Look", shortcut: nil) { Dust.run() } open: { Dust.run() }
                 Divider().padding(.leading, 40)

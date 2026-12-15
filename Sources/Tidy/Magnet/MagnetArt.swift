@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// The magnet charm: a small pearl horseshoe with one blue stone in its crown and a ring to hang
 /// by. Drawn in code so it stays sharp at every size, from the notch to the pointer.
@@ -224,6 +225,24 @@ enum MagnetArt {
         }
         try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("magnet.png"))
         print("saved \(out.path)/magnet.png")
+        // the charm alone, for films and the site
+        func save(_ cg: CGImage?, _ name: String) {
+            guard let cg else { return }
+            try? NSBitmapImageRep(cgImage: cg).representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(name))
+        }
+        save(image(height: 300, scale: 2, lit: false), "charm.png")
+        save(image(height: 300, scale: 2, lit: true), "charm-lit.png")
+        for k in 0..<6 { save(Dust.film(side: 72, seed: UInt64(k) &* 7919 &+ 13), "dust-\(k).png") }
+        var r = CGRect(x: 0, y: 0, width: 256, height: 256)
+        save(NSWorkspace.shared.icon(for: .zip).cgImage(forProposedRect: &r, context: nil, hints: nil), "zip.png")
+        // the sealed bag of the pictures named in TIDY_BAG_IMAGES (comma separated), as Vacuum Seal draws it
+        if let list = ProcessInfo.processInfo.environment["TIDY_BAG_IMAGES"] {
+            let imgs = list.split(separator: ",").compactMap { NSImage(contentsOfFile: String($0)) }
+            let bag = SealStage.bagIcon(images: imgs, cols: imgs.count)
+            var br = CGRect(x: 0, y: 0, width: 512, height: 512)
+            save(bag.cgImage(forProposedRect: &br, context: nil, hints: nil), "bag.png")
+        }
+        if ProcessInfo.processInfo.environment["TIDY_ART_ONLY"] != nil { exit(0) }
         MagnetScene.preview(to: out)
         exit(0)
     }

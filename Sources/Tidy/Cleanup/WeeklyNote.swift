@@ -44,10 +44,9 @@ enum WeeklyNote {
             if force { HUD.shared.show(symbol: "checkmark.circle", text: "Nothing to clear from Downloads", action: "", hold: 3, run: nil) }
             return
         }
-        let what = found.duplicates == found.count ? Fmt.count(found.count, "duplicate")
-                 : found.duplicates == 0 ? Fmt.count(found.count, "old download") : "\(Fmt.count(found.count, "old download")) and duplicates"
-        let text = "\(what) in Downloads can go"
-        let detail = "\(ByteCountFormatter.string(fromByteCount: found.bytes, countStyle: .file)) \u{00B7} to the Trash, with Undo"
+        // one line each in the notch: kept short so neither is cut off
+        let text = "\(Fmt.count(found.count, "file")) in Downloads can go"
+        let detail = "Old installers and duplicates \u{00B7} \(ByteCountFormatter.string(fromByteCount: found.bytes, countStyle: .file))"
         let run: () async -> String? = { await clear(found.plan); return nil }
         // shown, or the notch is busy or off: then it waits for the next look
         if Notch.shared.ask(text: text, detail: detail, primary: "Clear", action: run) {

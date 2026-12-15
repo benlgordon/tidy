@@ -21,6 +21,11 @@ final class Magnet {
     private var scene: MagnetScene?
     private var on: Int?
     private var timer: Timer?
+    /// When it last did something: it never stays in hand, taking clicks, with nothing happening.
+    private var lastAct = CACurrentMediaTime()
+    private var keyMonitors: [Any] = []
+    /// How long it waits, doing nothing, before it goes home by itself.
+    static let patience: (empty: Double, carrying: Double, busy: Double) = (20, 60, 5)
     private var held: [URL] = []
     private var source: URL?
     private var group: MagnetMatch.Group?
@@ -53,7 +58,7 @@ final class Magnet {
             v.wantsLayer = true
             // the faintest dusk over everything while it is in hand; it also makes the whole screen take the click
             v.layer?.backgroundColor = NSColor(white: 0, alpha: 0.07).cgColor
-            v.down = { [weak self] in self?.clicked() }
+            v.down = { [weak self] p in self?.clicked(at: p) }
             v.cancel = { [weak self] in self?.putBack() }
             p.contentView = v
             p.setFrame(s.frame, display: false)
@@ -72,6 +77,14 @@ final class Magnet {
         panels[home].panel.makeKey()
         phase = .held
         held = []; source = nil; group = nil
+        lastAct = CACurrentMediaTime()
+        // Escape lets go wherever the keyboard is: in Tidy, or in any other app
+        let esc: (NSEvent) -> Void = { [weak self] e in
+            guard e.keyCode == 53 else { return }
+            MainActor.assumeIsolated { self?.putBack() }
+        }
+        if let g = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: esc) { keyMonitors.append(g) }
+        if let l = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { e in esc(e); return e.keyCode == 53 ? nil : e }) { keyMonitors.append(l) }
         Notch.shared.magnetTaken()
         let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -97,12 +110,23 @@ final class Magnet {
         guard let sc = scene else { return }
         let mouse = NSEvent.mouseLocation
         if phase != .ending, let i = panels.firstIndex(where: { $0.screen.insetBy(dx: -1, dy: -1).contains(mouse) }) { attach(i) }
-        sc.step(now: CACurrentMediaTime(), mouse: mouse)
-        if sc.finished { close() }
+        let now = CACurrentMediaTime()
+        sc.step(now: now, mouse: mouse)
+        if sc.finished { close(); return }
+        // nothing has happened for a while: it goes home and gives the screen back
+        let idle = now - lastAct
+        if (phase == .held && idle > Self.patience.empty) || (phase == .carrying && idle > Self.patience.carrying) || (phase == .busy && idle > Self.patience.busy) {
+            putBack()
+        } else if phase == .ending, idle > 4 {
+            // whatever went wrong on the way out, the overlay never outlives it
+            close()
+        }
     }
 
     private func close() {
         timer?.invalidate(); timer = nil
+        for m in keyMonitors { NSEvent.removeMonitor(m) }
+        keyMonitors = []
         for p in panels { p.panel.orderOut(nil) }
         panels = []
         scene = nil
@@ -120,8 +144,10 @@ final class Magnet {
 
     /// Lets go of whatever it holds (nothing has moved) and goes back up.
     func putBack() {
-        guard phase == .held || phase == .carrying, let sc = scene else { return }
+        guard phase != .idle, phase != .ending else { return }
+        guard let sc = scene else { close(); return }
         phase = .ending
+        lastAct = CACurrentMediaTime()
         let now = CACurrentMediaTime()
         let had = !held.isEmpty
         if had { sc.giveBack(now: now) }
@@ -134,6 +160,7 @@ final class Magnet {
 
     private func leaveSoon(after ms: Int) {
         phase = .ending
+        lastAct = CACurrentMediaTime()
         Task {
             try? await Task.sleep(for: .milliseconds(ms))
             self.scene?.leave(to: self.hookPoint(), now: CACurrentMediaTime())
@@ -142,19 +169,21 @@ final class Magnet {
 
     // MARK: clicks
 
-    private func clicked() {
+    private func clicked(at p: CGPoint) {
         guard !scripted else { return }
-        let p = NSEvent.mouseLocation
         // back on the notch: it goes home
         if let f = on.flatMap({ panels.indices.contains($0) ? panels[$0].screen : nil }), abs(p.x - f.midX) < 150, p.y > f.maxY - 44 {
             putBack(); return
         }
         guard phase == .held || phase == .carrying else { return }
         let was = phase
+        // Shift held at the drop: one PDF of them in that folder, and the files go back
+        let pdf = NSEvent.modifierFlags.contains(.shift)
         phase = .busy
+        lastAct = CACurrentMediaTime()
         Task {
             let hit = await self.probe(p)
-            if was == .held { await self.gather(hit) } else { await self.drop(hit, at: p) }
+            if was == .held { await self.gather(hit) } else { await self.drop(hit, at: p, pdf: pdf) }
         }
     }
 
@@ -162,9 +191,14 @@ final class Magnet {
         let top = NSScreen.screens.first?.frame.maxY ?? 0, minX = NSScreen.screens.first?.frame.minX ?? 0
         let desktop = AppModel.shared.env.desktop.standardizedFileURL
         let size = DesktopFlight.finderIconSize()
-        return await Task.detached(priority: .userInitiated) {
-            MagnetProbe.at(p, top: top, mainMinX: minX, desktop: desktop, iconSize: size)
-        }.value
+        // Finder or another app may not answer; the magnet never waits on them for long
+        return await withTaskGroup(of: MagnetProbe.Hit?.self) { g in
+            g.addTask(priority: .userInitiated) { MagnetProbe.at(p, top: top, mainMinX: minX, desktop: desktop, iconSize: size) }
+            g.addTask { try? await Task.sleep(for: .milliseconds(2500)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first ?? MagnetProbe.Hit()
+        }
     }
 
     private func refuse(_ text: String?) {
@@ -175,15 +209,17 @@ final class Magnet {
     // MARK: touching a file
 
     private func gather(_ hit: MagnetProbe.Hit) async {
+        guard phase == .busy else { return }
         guard let item = hit.item, !hit.itemIsFolder else {
-            refuse(hit.unreadable ? "Turn on Accessibility for Tidy to use the Magnet in Finder windows" : nil)
-            phase = .held
+            // a click on anything that isn't a file puts it back: it never holds the screen
+            if hit.unreadable { HUD.shared.show(symbol: "exclamationmark.triangle", text: "Turn on Accessibility for Tidy to use the Magnet in Finder windows", action: "", hold: 4, run: nil) }
+            putBack()
             return
         }
         let src = item.deletingLastPathComponent().standardizedFileURL
         guard (try? Safety.checkRoot(src)) != nil else {
-            refuse("Tidy leaves that folder alone")
-            phase = .held
+            HUD.shared.show(symbol: "exclamationmark.triangle", text: "Tidy leaves that folder alone", action: "", hold: 3.5, run: nil)
+            putBack()
             return
         }
         let touched = item.lastPathComponent
@@ -197,8 +233,7 @@ final class Magnet {
             return MagnetMatch.group(touched: me, among: all)
         }.value
         guard let found, let sc = scene, phase == .busy else {
-            refuse(nil)
-            if phase == .busy { phase = .held }
+            if phase == .busy { putBack() }
             return
         }
         let files = found.names.map { src.appendingPathComponent($0) }
@@ -223,6 +258,7 @@ final class Magnet {
         held = files
         source = src
         group = found
+        lastAct = CACurrentMediaTime()
         sc.gather(items, total: files.count, now: CACurrentMediaTime())
         Self.log.info("magnet: \(files.count) \(found.label, privacy: .public)")
         // Finder shows which ones, the way it does for a drag
@@ -234,23 +270,30 @@ final class Magnet {
 
     // MARK: dropping the stack
 
-    private func drop(_ hit: MagnetProbe.Hit, at p: CGPoint) async {
-        guard let src = source, !held.isEmpty, let sc = scene else { phase = .carrying; return }
+    private func drop(_ hit: MagnetProbe.Hit, at p: CGPoint, pdf: Bool = false) async {
+        guard phase == .busy else { return }
+        guard let src = source, !held.isEmpty, let sc = scene else { putBack(); return }
         var dest: URL?
         if !hit.trash {
             if let it = hit.item, hit.itemIsFolder { dest = it } else { dest = hit.container }
             guard let d = dest?.standardizedFileURL else {
-                refuse(hit.unreadable ? "Turn on Accessibility for Tidy to use the Magnet in Finder windows" : nil)
-                phase = .carrying
+                // not a folder, a window or the Trash: the files go back where they were and it goes home
+                putBack()
+                return
+            }
+            if pdf {
+                let files = held
+                putBack()
+                MakePDF.make(files, into: d)
                 return
             }
             // dropped where they already are: nothing to do but let go
-            if d.path == src.path { putBackFrom(.busy); return }
+            if d.path == src.path { putBack(); return }
             var isDir: ObjCBool = false
             guard (try? Safety.checkRoot(d)) != nil, FileManager.default.fileExists(atPath: d.path, isDirectory: &isDir), isDir.boolValue,
                   FileManager.default.isWritableFile(atPath: d.path) else {
-                refuse("Tidy can't put files there")
-                phase = .carrying
+                HUD.shared.show(symbol: "exclamationmark.triangle", text: "Tidy can't put files there", action: "", hold: 3.5, run: nil)
+                putBack()
                 return
             }
             dest = d
@@ -298,14 +341,9 @@ final class Magnet {
         // the note comes once the magnet is home
         Task {
             try? await Task.sleep(for: .milliseconds(900))
-            HUD.shared.show(symbol: dest == nil ? "trash" : "sparkles", text: text, file: moved.count == 1 ? moved[0].to : nil, undo: undo)
+            HUD.shared.show(symbol: dest == nil ? "trash" : "folder", text: text, file: moved.count == 1 ? moved[0].to : nil, undo: undo)
         }
         AppModel.shared.refreshSummary(force: true)
-    }
-
-    private func putBackFrom(_ p: Phase) {
-        phase = .carrying
-        putBack()
     }
 
     // MARK: Finder
@@ -419,11 +457,15 @@ final class MagnetPanel: NSPanel {
 
 /// Takes every click on its screen while the magnet is in hand.
 final class MagnetView: NSView {
-    var down: (() -> Void)?
+    /// Where on screen the click landed.
+    var down: ((CGPoint) -> Void)?
     var cancel: (() -> Void)?
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override func mouseDown(with event: NSEvent) { down?() }
+    override func mouseDown(with event: NSEvent) {
+        guard let w = window else { return }
+        down?(w.convertPoint(toScreen: event.locationInWindow))
+    }
     override func rightMouseDown(with event: NSEvent) { cancel?() }
     override func keyDown(with event: NSEvent) { if event.keyCode == 53 { cancel?() } else { super.keyDown(with: event) } }
     override func cancelOperation(_ sender: Any?) { cancel?() }
