@@ -58,6 +58,8 @@ final class NotchModel {
     var sealing = false
     /// Shift held over the notch: the drop becomes one PDF.
     var makingPDF = false
+    /// Control held over the notch: the drop goes away until a time you pick.
+    var snoozing = false
     /// The magnet is off its hook, in hand.
     var magnetOut = false
     /// The files in the row right now.
@@ -686,6 +688,8 @@ final class Notch {
         let opt = NSEvent.modifierFlags.contains(.option), shift = !opt && NSEvent.modifierFlags.contains(.shift)
         if model.sealing != opt { model.sealing = opt }
         if model.makingPDF != shift { model.makingPDF = shift }
+        let ctrl = !opt && !shift && NSEvent.modifierFlags.contains(.control)
+        if model.snoozing != ctrl { model.snoozing = ctrl }
         if model.mode == .peek {
             if !model.targeted, !NotchLayout.isNear(p, screen: screenFrame, leaving: true) { set(.closed) }
         } else if model.mode == .closed {
@@ -715,6 +719,8 @@ final class Notch {
         let opt = NSEvent.modifierFlags.contains(.option), shift = !opt && NSEvent.modifierFlags.contains(.shift)
         if model.sealing != opt { model.sealing = opt }
         if model.makingPDF != shift { model.makingPDF = shift }
+        let ctrl = !opt && !shift && NSEvent.modifierFlags.contains(.control)
+        if model.snoozing != ctrl { model.snoozing = ctrl }
         withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
             model.targeted = on
             model.mood = on ? .open : .ready
@@ -739,6 +745,12 @@ final class Notch {
         if !urls.isEmpty, NSEvent.modifierFlags.contains(.shift) {
             set(.closed)
             MakePDF.make(urls)
+            return true
+        }
+        // Control held: out of sight until a time picked from the menu that opens
+        if !urls.isEmpty, NSEvent.modifierFlags.contains(.control) {
+            set(.closed)
+            Hourglass.shared.ask(urls)
             return true
         }
         dropping = true

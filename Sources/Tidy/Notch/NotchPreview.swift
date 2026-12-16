@@ -41,6 +41,9 @@ enum NotchPreview {
         return [
             ("closed", model(.closed, at: at)),
             ("peek", model(.peek, at: at) { $0.mood = .ready }),
+            ("peek-later", model(.peek, at: at) { $0.mood = .ready; $0.snoozing = true }),
+            ("peek-later-turning", model(.peek, at: 2.6) { $0.mood = .ready; $0.snoozing = true }),
+            ("note-later", model(.note, at: 1.6) { $0.mood = .happy; $0.noteSymbol = "hourglass"; $0.noteText = "lease.pdf \u{00B7} back 6:00 PM"; $0.noteRun = {} }),
             ("open", model(.peek, at: 0.4) { $0.mood = .open; $0.targeted = true }),
             ("working", model(.working, at: at) { $0.mood = .eat }),
             ("note", model(.note, at: 0.22) { $0.mood = .happy; $0.noteSymbol = "sparkles"; $0.noteText = "64 files into folders \u{00B7} 12 duplicates to the Trash"; $0.noteRun = {} }),

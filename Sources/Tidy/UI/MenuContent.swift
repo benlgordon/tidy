@@ -37,33 +37,7 @@ struct MenuContent: View {
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
 
             PanelLabel("Tools")
-            VStack(spacing: 0) {
-                ToolRow(symbol: "macwindow.on.rectangle", title: "Finder windows", detail: "Into one, with tabs",
-                        button: "Merge", shortcut: "\u{2318}T") { model.tidyWindows() } open: {
-                    if let s = WindowManager.shared.session { s.pane = .windows; model.openCleanup(s.root) }
-                    else { model.openCleanup(model.env.downloads); WindowManager.shared.session?.pane = .windows }
-                }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "archivebox", title: "Vacuum Seal", detail: "Selected files into a zip",
-                        button: "Seal", shortcut: nil) { VacuumSeal.sealSelection() } open: { VacuumSeal.sealSelection() }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "shippingbox", title: "Unseal", detail: "Open the selected zip",
-                        button: "Open", shortcut: nil) { Unseal.openSelection() } open: { Unseal.openSelection() }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "doc.richtext", title: "One PDF", detail: "Selected pictures and PDFs",
-                        button: "Make", shortcut: nil) { MakePDF.fromSelection() } open: { MakePDF.fromSelection() }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "wind", title: "Dust", detail: "Files untouched for 3 months",
-                        button: "Look", shortcut: nil) { Dust.run() } open: { Dust.run() }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "wand.and.stars", title: "Magnet", detail: "Every file of a kind at once",
-                        button: "Take", shortcut: nil) { Magnet.shared.pickUp() } open: { Magnet.shared.pickUp() }
-                Divider().padding(.leading, 40)
-                ToolRow(symbol: "note.text", title: "Notes", detail: "Into folders",
-                        button: "Open", shortcut: nil) { WindowManager.shared.showNotes() } open: { WindowManager.shared.showNotes() }
-            }
-            .padding(.horizontal, 12)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(0.05)))
+            ToolGrid()
 
             if !model.recent.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
@@ -122,39 +96,6 @@ struct PanelLabel: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 4).padding(.bottom, -6)
-    }
-}
-
-/// A tool in the menu bar panel: the row opens it, the button does it right away.
-struct ToolRow: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let button: String
-    let shortcut: String?
-    let action: () -> Void
-    let open: () -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Button(action: open) {
-                HStack(spacing: 12) {
-                    Image(systemName: symbol).font(.system(size: 14)).frame(width: 22).foregroundStyle(Brand.accent)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(title).font(.system(size: 13))
-                        Text(detail).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer(minLength: 6)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if let shortcut { Text(shortcut).font(.system(size: 11).monospaced()).foregroundStyle(.tertiary) }
-            Button(button, action: action)
-                .glassButton()
-                .controlSize(.small)
-        }
-        .padding(.vertical, 8)
     }
 }
 

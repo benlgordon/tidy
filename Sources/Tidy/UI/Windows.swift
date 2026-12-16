@@ -12,6 +12,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
     private var settings: NSWindow?
     private var notes: NSWindow?
     private var storage: NSWindow?
+    private var peel: NSWindow?
     private(set) var notesSession: NotesSession?
 
     func showCleanup(root: URL) {
@@ -124,6 +125,24 @@ final class WindowManager: NSObject, NSWindowDelegate {
 
     func closeStorage() { storage?.performClose(nil) }
 
+    /// Peel: the last tidy as a sheet to lift. Always the newest tidy that hasn't been undone.
+    func showPeel() {
+        peel?.close()
+        let run = AppModel.shared.recent.first { !$0.undone && ($0.kind == .cleanup || $0.kind == .autoSort) && $0.ops.contains { $0.op == .move } }
+        let host = NSHostingController(rootView: PeelView(run: run).environment(AppModel.shared).tidyPointer())
+        host.sizingOptions = []   // a fixed window; content never resizes it
+        let w = NSWindow(contentViewController: host)
+        w.title = "Peel"
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.titlebarAppearsTransparent = true
+        w.isReleasedWhenClosed = false
+        w.delegate = self
+        w.setContentSize(NSSize(width: 620, height: 520))
+        w.center()
+        peel = w
+        front(w)
+    }
+
     func showSettings() {
         if let w = settings { front(w); return }
         let host = NSHostingController(rootView: SettingsView().environment(AppModel.shared).tidyPointer())
@@ -154,6 +173,7 @@ final class WindowManager: NSObject, NSWindowDelegate {
         if w === welcome { welcome = nil; AppModel.shared.hasOnboarded = true }
         if w === settings { settings = nil }
         if w === storage { storage = nil }
+        if w === peel { peel = nil }
         if w === notes { notes = nil; notesSession = nil }
     }
 }
@@ -345,6 +365,14 @@ struct SettingsView: View {
                 Text("Weekly note")
             } footer: {
                 Text("Once a week the notch says how many installers you've already installed, zips you've already opened and duplicates are in Downloads. One click sends them to the Trash, with Undo. Nothing goes without that click.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Shake a Finder window to tidy its folder", isOn: $model.shakeToTidy)
+            } header: {
+                Text("Shake")
+            } footer: {
+                Text("Take a Finder window by its title bar and shake it side to side. The loose files in that folder go into Tidy's folders, with Undo. Nothing goes to the Trash.")
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             Section {

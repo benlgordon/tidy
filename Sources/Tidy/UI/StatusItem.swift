@@ -44,6 +44,8 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSWindowDelegate {
         m.addItem(DockMenuItem("Tidy Notes") { WindowManager.shared.showNotes() })
         m.addItem(DockMenuItem("Merge Finder Windows") { AppModel.shared.tidyWindows() })
         m.addItem(.separator())
+        for t in Tool.all where t.title != "Merge Windows" && t.title != "Tidy Notes" { m.addItem(DockMenuItem(t.title) { t.run() }) }
+        m.addItem(.separator())
         m.addItem(DockMenuItem("Quit Tidy") { NSApp.terminate(nil) })
         return m
     }
@@ -68,13 +70,8 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSWindowDelegate {
     private func togglePanel() {
         if let p = panel, p.isVisible { closePanel(); return }
         guard let button = item?.button, let bw = button.window else { return }
-        let host = NSHostingController(rootView: PanelSurface { MenuContent().environment(AppModel.shared) })
-        // measured once as it opens, then fixed: a window that keeps re-fitting its SwiftUI content can
-        // loop AppKit's layout until it throws
-        let fitted = host.view.fittingSize
-        host.sizingOptions = []
-        let p = StatusPanel(contentViewController: host)
-        if fitted.width > 0 && fitted.height > 0 { p.setContentSize(fitted) }
+        let screen = NSScreen.screens.first { $0.frame.intersects(bw.frame) } ?? NSScreen.main
+        let p = Self.makePanel(room: (screen?.visibleFrame.height ?? 800) - 12)
         p.delegate = self
         panel = p
         let anchor = bw.convertToScreen(button.convert(button.bounds, to: nil))
@@ -86,6 +83,44 @@ final class StatusItemController: NSObject, NSMenuDelegate, NSWindowDelegate {
             MainActor.assumeIsolated { StatusItemController.shared.closePanel() }
         }
     }
+
+    /// The panel at its own height, or scrolling inside `room` on a screen too short for it.
+    static func makePanel(room: CGFloat) -> StatusPanel {
+        func host(_ height: CGFloat?) -> NSHostingController<AnyView> {
+            NSHostingController(rootView: AnyView(PanelSurface {
+                if let height { ScrollView { MenuContent() }.frame(width: 330, height: height) } else { MenuContent() }
+            }.environment(AppModel.shared)))
+        }
+        // measured once as it opens, then fixed: a window that keeps re-fitting its SwiftUI content can
+        // loop AppKit's layout until it throws
+        var h = host(nil)
+        var fitted = h.view.fittingSize
+        if fitted.height > room { h = host(room); fitted = NSSize(width: 330, height: room) }
+        h.sizingOptions = []
+        let p = StatusPanel(contentViewController: h)
+        if fitted.width > 0 && fitted.height > 0 { p.setContentSize(fitted) }
+        return p
+    }
+
+    #if TIDY_DEV
+    /// The panel drawn into pictures, never put on screen: at its own height, and on a short screen.
+    static func preview(to out: URL) {
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        for (name, room) in [("full", CGFloat(850)), ("short", 560)] {
+            for dark in [false, true] {
+                let p = makePanel(room: room)
+                p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+                p.backgroundColor = .windowBackgroundColor
+                p.contentView?.layoutSubtreeIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+                print(name, dark ? "dark" : "light", p.frame.size, "recent", AppModel.shared.recent.count)
+                PanelPreview.save(p, to: out.appendingPathComponent("menu-\(name)-\(dark ? "dark" : "light").png"))
+            }
+        }
+        for m in NSApp.mainMenu?.items ?? [] { print("menu bar:", m.title, "|", m.submenu?.items.map(\.title).joined(separator: ", ") ?? "") }
+        print("right-click:", makeMenu().items.map { $0.isSeparatorItem ? "---" : $0.title }.joined(separator: " | "))
+    }
+    #endif
 
     /// Under the icon, its right edge kept on screen, 4 pt below the menu bar.
     private func place(_ p: NSPanel, under anchor: NSRect) {

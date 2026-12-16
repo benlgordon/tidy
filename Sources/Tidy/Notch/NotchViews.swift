@@ -86,9 +86,9 @@ struct IslandView: View {
         case .closed:
             Color.clear
         case .peek:
-            line(mood: model.mood, symbol: model.sealing ? "archivebox" : model.makingPDF ? "doc.richtext" : "tray.and.arrow.down",
-                 title: model.sealing ? "Drop to seal" : model.makingPDF ? "Drop to make a PDF" : "Drop to tidy",
-                 detail: model.sealing ? "One zip of them all" : model.makingPDF ? "One PDF of them all" : "Named and put in its folder")
+            line(mood: model.mood, symbol: model.sealing ? "archivebox" : model.makingPDF ? "doc.richtext" : model.snoozing ? "hourglass" : "tray.and.arrow.down",
+                 title: model.sealing ? "Drop to seal" : model.makingPDF ? "Drop to make a PDF" : model.snoozing ? "Drop to see it later" : "Drop to tidy",
+                 detail: model.sealing ? "One zip of them all" : model.makingPDF ? "One PDF of them all" : model.snoozing ? "Gone until the time you pick" : "Named and put in its folder")
                 .transition(Self.swap)
         case .working:
             line(mood: model.mood, symbol: "tray.and.arrow.down", title: model.workingText, detail: nil)
@@ -136,7 +136,11 @@ struct Face: View {
     var width: CGFloat
 
     var body: some View {
-        if model.showCharacter {
+        if symbol == "hourglass" {
+            // a file on its way out of sight, or back: the hourglass itself, its sand running
+            HourglassGlass(height: width * 1.12, at: model.freeze)
+                .frame(width: width, height: width)
+        } else if model.showCharacter {
             TidyGuy(mood: mood, width: width, at: model.freeze)
         } else {
             Image(systemName: symbol)

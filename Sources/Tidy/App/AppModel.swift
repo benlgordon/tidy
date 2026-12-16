@@ -120,6 +120,13 @@ final class AppModel {
             NSWorkspace.shared.setDefaultApplication(at: app, toOpen: .zip) { _ in }
         }
     }
+    /// Shaking a Finder window by its title bar sorts the folder it shows.
+    var shakeToTidy: Bool {
+        didSet {
+            env.defaults.set(shakeToTidy, forKey: "shakeToTidy")
+            if !env.isTest { Shake.apply(on: shakeToTidy) }
+        }
+    }
     /// The zip keeps the sealed bag as its icon in Finder.
     var sealBagIcon: Bool {
         didSet { env.defaults.set(sealBagIcon, forKey: "sealBagIcon") }
@@ -154,6 +161,7 @@ final class AppModel {
         sealBagIcon = d.object(forKey: "sealBagIcon") as? Bool ?? true
         weeklyNote = d.object(forKey: "weeklyNote") as? Bool ?? true
         opensZips = d.object(forKey: "opensZips") as? Bool ?? false
+        shakeToTidy = d.object(forKey: "shakeToTidy") as? Bool ?? true
         sortDelay = d.object(forKey: "sortDelay") as? Double ?? 30
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         recent = Array(history.runs.prefix(30))
@@ -244,6 +252,7 @@ final class AppModel {
 
     private func applySwitches() {
         applyThumbnail()
+        if !env.isTest { Shake.apply(on: shakeToTidy); Hourglass.shared.start() }
         if sortDownloads, sorter == nil {
             let s = DownloadSorter(root: env.downloads, delay: sortDelay, mover: Mover(root: env.downloads, trasher: env.trasher))
             s.onSorted = { [weak self] run, category in self?.didSort(run, category) }

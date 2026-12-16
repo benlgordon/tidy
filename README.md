@@ -18,6 +18,10 @@ Website and download: [tidy.here](https://tidy.here). Free and open source; if T
 - **One PDF.** Hold Shift while dropping pictures and PDFs on the notch and they become one PDF beside them, a page per picture. The files stay. One PDF in Tidy's menu does the same for what's selected in Finder.
 - **Magnet.** A small magnet hangs under the notch's recent files. Click it, click a file in a Finder window, and every file of that kind in the folder comes along. Click a folder, another window, or the Trash to drop them (Shift-click a folder for one PDF of them instead). Escape or a click anywhere else puts it back.
 - **Dust.** Files on the Desktop untouched for three months show a little dust, and the notch offers to sweep them into the Trash.
+- **Shake.** Take a Finder window by its title bar and shake it: the loose files in that folder drop into their folders.
+- **Leaf Blower.** Click Leaf Blower in Tidy's menu and sweep the pointer across the Desktop. The files in its way are blown into their folders; a click or Escape ends it.
+- **Peel.** Shows the last tidy as a sheet. Lift the corner to see the folder as it was, and pull it most of the way off to put every file back.
+- **Hourglass.** Hold Control while dropping a file on the notch and pick a time. The file is out of sight until then and comes back where it was. Bring Back in Tidy's menu returns it at once.
 - **Weekly note.** Once a week the notch says what it would clear from Downloads (old installers, duplicates). Nothing goes until you click Clear.
 - **Sorting as files arrive.** Optional: each new download moves into its folder once it finishes, with an Undo note.
 - **Keep or Trash.** Review a cleanup as a deck of cards: ← trash, → keep, ⌫ undo, Space to look closer. Installers you already installed, zips you already unzipped and duplicates come marked.

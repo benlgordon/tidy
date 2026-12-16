@@ -36,6 +36,9 @@ struct TidyApp: App {
                 Button("Tidy Notes") { WindowManager.shared.showNotes() }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+            CommandMenu("Tools") {
+                ForEach(Tool.all.filter { $0.title != "Merge Windows" && $0.title != "Tidy Notes" }) { t in Button(t.title) { t.run() } }
+            }
             // updates for the direct download (Sparkle); greyed out in a build without an update feed
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates\u{2026}") { Updates.shared.checkNow() }
@@ -73,6 +76,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let i = args.firstIndex(of: "--features-check"), i + 2 < args.count {
             Dust.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
+        }
+        if let i = args.firstIndex(of: "--preview-peel"), i + 1 < args.count {
+            PeelView.preview(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--preview-menu"), i + 1 < args.count {
+            StatusItemController.preview(to: URL(fileURLWithPath: args[i + 1]))
+            exit(0)
+        }
+        if let i = args.firstIndex(of: "--shake-check"), i + 2 < args.count {
+            Shake.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
         }
         if let i = args.firstIndex(of: "--pdf-check"), i + 2 < args.count {
             MakePDF.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
