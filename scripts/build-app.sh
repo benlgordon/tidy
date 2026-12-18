@@ -94,7 +94,7 @@ cat > "$STAGE/Contents/Info.plist" <<PLIST
       <key>LSItemContentTypes</key><array><string>public.zip-archive</string></array>
     </dict>
   </array>
-  <key>NSHumanReadableCopyright</key><string>© 2026 Ben Louis</string>
+  <key>NSHumanReadableCopyright</key><string>© 2026 Ben Gordon</string>
   ${UPDATE_KEYS}
   <key>SUEnableAutomaticChecks</key><false/>
   <key>SUEnableSystemProfiling</key><false/>

@@ -126,8 +126,8 @@ scripts/release.sh
 
 ## Contributing
 
-Issues and pull requests are welcome. Tidy is made by [Ben Louis](https://x.com/BenLouisX) on the side, so support and response times aren't promised.
+Issues and pull requests are welcome. Tidy is made by [Ben Gordon](https://x.com/BenLouisX) on the side, so support and response times aren't promised.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The license covers the code; the Tidy name and app icon belong to Ben Louis and aren't licensed for use in other apps.
+MIT, see [LICENSE](LICENSE). The license covers the code; the Tidy name and app icon belong to Ben Gordon and aren't licensed for use in other apps.
