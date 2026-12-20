@@ -81,6 +81,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             PeelView.preview(to: URL(fileURLWithPath: args[i + 1]))
             exit(0)
         }
+        if let i = args.firstIndex(of: "--preview-swish"), i + 1 < args.count {
+            SwishPreview.run(to: URL(fileURLWithPath: args[i + 1]), images: args[(i + 2)...].map { URL(fileURLWithPath: $0) })
+            return
+        }
+        if let i = args.firstIndex(of: "--film-swish"), i + 3 < args.count {
+            SwishPreview.film(to: URL(fileURLWithPath: args[i + 1]), image: URL(fileURLWithPath: args[i + 2]), unit: Double(args[i + 3]) ?? 900, seconds: 1)
+            return
+        }
+        if let i = args.firstIndex(of: "--swish-check"), i + 2 < args.count {
+            SwishPreview.check(folder: URL(fileURLWithPath: args[i + 1]), log: URL(fileURLWithPath: args[i + 2]))
+            return
+        }
         if let i = args.firstIndex(of: "--preview-menu"), i + 1 < args.count {
             StatusItemController.preview(to: URL(fileURLWithPath: args[i + 1]))
             exit(0)
@@ -288,7 +300,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         NSApp.setActivationPolicy(.regular)
-        // Finder's Services menu: Vacuum Seal into Zip
+        // Finder's Services menu: Vacuum Seal into Zip, Unseal with Tidy, Swish into Trash
         NSApp.servicesProvider = sealService
         WeeklyNote.start()
         // TIDY_HIDE=1: a demo copy stays out of sight (its windows can still be captured for checks)

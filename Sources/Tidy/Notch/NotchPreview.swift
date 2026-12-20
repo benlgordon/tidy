@@ -49,6 +49,7 @@ enum NotchPreview {
             ("note", model(.note, at: 0.22) { $0.mood = .happy; $0.noteSymbol = "sparkles"; $0.noteText = "64 files into folders \u{00B7} 12 duplicates to the Trash"; $0.noteRun = {} }),
             ("note-file", model(.note, at: 0.22) { $0.mood = .happy; $0.noteText = "lease-renewal-2027.pdf \u{2192} Documents"; $0.noteRun = {}; $0.noteFile = image }),
             ("note-long", model(.note, at: at) { $0.mood = .unsure; $0.noteSymbol = "exclamationmark.triangle"; $0.noteText = "Tidy puts away files from the Desktop and Downloads" }),
+            ("note-ask", model(.note, at: 0.22) { $0.mood = .idle; $0.noteSymbol = "basketball"; $0.noteText = "Allow Accessibility so Tidy can aim at the Trash"; $0.noteAction = "Allow"; $0.noteRun = {} }),
             ("note-short", model(.note, at: at) { $0.mood = .idle; $0.noteSymbol = "arrow.uturn.backward"; $0.noteText = "Put back" }),
             ("ask", model(.ask, at: at) { $0.mood = .ready; $0.askText = "Sort 157 downloads into folders"; $0.askDetail = "Nothing is deleted"; $0.askPrimary = "Sort 157" }),
             ("card-waiting", model(.card, at: at) { $0.card = card(image, "Screenshot") { $0.image = nil; $0.waiting = true; $0.aspect = 1.6 } }),

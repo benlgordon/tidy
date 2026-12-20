@@ -127,6 +127,13 @@ final class AppModel {
             if !env.isTest { Shake.apply(on: shakeToTidy) }
         }
     }
+    /// Control-Command-Delete in Finder shoots the selected files into the Trash.
+    var swishKeys: Bool {
+        didSet {
+            env.defaults.set(swishKeys, forKey: "swishKeys")
+            if !env.isTest { Swish.keys(on: swishKeys) }
+        }
+    }
     /// The zip keeps the sealed bag as its icon in Finder.
     var sealBagIcon: Bool {
         didSet { env.defaults.set(sealBagIcon, forKey: "sealBagIcon") }
@@ -162,6 +169,7 @@ final class AppModel {
         weeklyNote = d.object(forKey: "weeklyNote") as? Bool ?? true
         opensZips = d.object(forKey: "opensZips") as? Bool ?? false
         shakeToTidy = d.object(forKey: "shakeToTidy") as? Bool ?? true
+        swishKeys = d.object(forKey: "swishKeys") as? Bool ?? true
         sortDelay = d.object(forKey: "sortDelay") as? Double ?? 30
         hasOnboarded = d.bool(forKey: "hasOnboarded")
         recent = Array(history.runs.prefix(30))
@@ -252,7 +260,7 @@ final class AppModel {
 
     private func applySwitches() {
         applyThumbnail()
-        if !env.isTest { Shake.apply(on: shakeToTidy); Hourglass.shared.start() }
+        if !env.isTest { Shake.apply(on: shakeToTidy); Swish.keys(on: swishKeys); Hourglass.shared.start() }
         if sortDownloads, sorter == nil {
             let s = DownloadSorter(root: env.downloads, delay: sortDelay, mover: Mover(root: env.downloads, trasher: env.trasher))
             s.onSorted = { [weak self] run, category in self?.didSort(run, category) }

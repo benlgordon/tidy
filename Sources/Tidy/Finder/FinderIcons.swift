@@ -128,6 +128,17 @@ enum FinderIcons {
         return (trash, folders)
     }
 
+    /// Someone is typing in Finder (a file's new name, a search), so keys belong to the text.
+    static func isTyping() -> Bool {
+        guard AXIsProcessTrusted(),
+              let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else { return false }
+        let app = AXUIElementCreateApplication(finder.processIdentifier)
+        AXUIElementSetMessagingTimeout(app, 0.25)
+        guard let f = attr(app, kAXFocusedUIElementAttribute), CFGetTypeID(f) == AXUIElementGetTypeID() else { return false }
+        let role = attr(f as! AXUIElement, kAXRoleAttribute) as? String
+        return role == kAXTextFieldRole || role == kAXTextAreaRole || role == kAXComboBoxRole
+    }
+
     private static func attr(_ e: AXUIElement, _ name: String) -> AnyObject? {
         var v: AnyObject?
         return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil

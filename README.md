@@ -17,6 +17,7 @@ Website and download: [tidy.here](https://tidy.here). Free and open source; if T
 - **Unseal.** Opens a zip again: the files come back beside it and the zip goes to the Trash. Unseal in Tidy's menu, Services › Unseal with Tidy, or a double-click if you switch that on in Settings › Vacuum Seal. Hold Option while dropping files on the notch to seal them from there.
 - **One PDF.** Hold Shift while dropping pictures and PDFs on the notch and they become one PDF beside them, a page per picture. The files stay. One PDF in Tidy's menu does the same for what's selected in Finder.
 - **Magnet.** A small magnet hangs under the notch's recent files. Click it, click a file in a Finder window, and every file of that kind in the folder comes along. Click a folder, another window, or the Trash to drop them (Shift-click a folder for one PDF of them instead). Escape or a click anywhere else puts it back.
+- **Swish.** Select files in Finder and press ⌃⌘⌫, right-click and choose Services, Swish into Trash, or click Swish in Tidy's menu. Each one crumples into a paper ball and is shot into the Trash in the Dock. It's a real move to the Trash, and Undo puts the files back where they were. Settings › Swish turns the keys off.
 - **Dust.** Files on the Desktop untouched for three months show a little dust, and the notch offers to sweep them into the Trash.
 - **Shake.** Take a Finder window by its title bar and shake it: the loose files in that folder drop into their folders.
 - **Leaf Blower.** Click Leaf Blower in Tidy's menu and sweep the pointer across the Desktop. The files in its way are blown into their folders; a click or Escape ends it.
@@ -50,8 +51,8 @@ macOS 14 Sonoma or later, on Apple silicon or Intel. Smarter names use Apple Int
 ## Permissions
 
 - **Desktop and Downloads access.** macOS asks the first time a feature reads them.
-- **Control Finder** (Automation). For merging Finder windows and lining up Desktop icons.
-- **Accessibility.** Only for merging Finder windows into tabs; without it, windows are arranged in a grid instead.
+- **Control Finder** (Automation). For merging Finder windows, lining up Desktop icons, and knowing which files are selected when you use a tool on them.
+- **Accessibility.** For merging Finder windows into tabs, and for finding icons on screen, such as the Trash in the Dock for Swish. Without it, windows are arranged in a grid and the paper ball drops off the bottom of the screen; the files still go to the Trash.
 - **Control Notes** (Automation). Only for Tidy Notes.
 
 ## Install
@@ -126,7 +127,7 @@ scripts/release.sh
 
 ## Contributing
 
-Issues and pull requests are welcome. Tidy is made by [Ben Gordon](https://x.com/BenLouisX) on the side, so support and response times aren't promised.
+Issues and pull requests are welcome. Tidy is made by [Ben Gordon](https://x.com/benlgordon) on the side, so support and response times aren't promised.
 
 ## License
 

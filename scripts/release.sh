@@ -13,7 +13,7 @@
 #   TIDY_NOTARY_PROFILE   a notarytool keychain profile, made once with:
 #                         xcrun notarytool store-credentials <profile> --apple-id <you@example.com> --team-id <TEAMID1234>
 # env (optional):
-#   TIDY_REPO             GitHub owner/repo the release is published to (default benlouisx/tidy); the
+#   TIDY_REPO             GitHub owner/repo the release is published to (default benlgordon/tidy); the
 #                         update feed points at https://github.com/<repo>/releases/download/v<version>/Tidy-<version>.zip
 #   TIDY_APPCAST          the update feed to add this release to (default ../tidy-site/appcast.xml)
 #
@@ -32,7 +32,7 @@ ROOT="$PWD"
 SCRATCH="$HOME/Library/Caches/tidy-mac-build"
 SPARKLE_BIN="$SCRATCH/artifacts/sparkle/Sparkle/bin"
 SPARKLE_ACCOUNT="here.tidy.mac"
-REPO="${TIDY_REPO:-benlouisx/tidy}"
+REPO="${TIDY_REPO:-benlgordon/tidy}"
 APPCAST="${TIDY_APPCAST:-$ROOT/../tidy-site/appcast.xml}"
 DIST="$ROOT/dist"
 ENTITLEMENTS="$ROOT/scripts/Tidy.entitlements"

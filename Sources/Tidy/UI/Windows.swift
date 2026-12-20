@@ -376,6 +376,19 @@ struct SettingsView: View {
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
             }
             Section {
+                Toggle("Press \(Swish.keys) in Finder to shoot a file into the Trash", isOn: $model.swishKeys)
+                if !AXIsProcessTrusted() {
+                    LabeledContent("Aim at the Trash in the Dock") {
+                        Button("Allow Accessibility\u{2026}") { model.finderWindows.askForAccessibility() }
+                    }
+                }
+            } header: {
+                Text(Swish.name)
+            } footer: {
+                Text("The selected file crumples into a paper ball and flies into the Trash in the Dock. Undo puts it back. You can also right-click it and choose Services, Swish into Trash. The keys are Control, Command and Delete, and they only work while Finder is in front.")
+                    .font(.system(size: 11.5)).foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("Show the zip as the sealed bag", isOn: $model.sealBagIcon)
                 Toggle("Move the files to the Trash once they're sealed", isOn: $model.sealTrashesOriginals)
                 Toggle("Double-click a zip to unseal it with Tidy", isOn: $model.opensZips)

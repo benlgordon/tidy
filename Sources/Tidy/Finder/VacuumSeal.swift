@@ -330,7 +330,7 @@ enum VacuumSeal {
     }
 
     /// What Finder shows for each: its preview if one is ready within a second, else its icon.
-    private static func pictures(_ items: [URL], size: CGFloat) async -> [NSImage] {
+    static func pictures(_ items: [URL], size: CGFloat) async -> [NSImage] {
         let box = DesktopFlight.PictureBox()
         for it in items {
             Task.detached(priority: .userInitiated) {
@@ -439,7 +439,7 @@ enum VacuumSeal {
     }
 }
 
-/// Finder's right-click menu: Services > Vacuum Seal into Zip (declared in Info.plist).
+/// Finder's right-click menu, Services: Vacuum Seal into Zip, Unseal with Tidy, Swish into Trash (declared in Info.plist).
 final class SealService: NSObject {
     @objc func vacuumSeal(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         let urls = (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
@@ -450,5 +450,11 @@ final class SealService: NSObject {
     @objc func unseal(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
         let urls = (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
         MainActor.assumeIsolated { Unseal.open(urls) }
+    }
+
+    /// Services > Swish into Trash.
+    @objc func swish(_ pboard: NSPasteboard, userData: String, error: AutoreleasingUnsafeMutablePointer<NSString>) {
+        let urls = (pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
+        MainActor.assumeIsolated { Swish.shoot(urls) }
     }
 }

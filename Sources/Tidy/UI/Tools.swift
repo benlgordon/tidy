@@ -28,6 +28,7 @@ struct Tool: Identifiable {
             Tool(symbol: "archivebox", title: "Vacuum Seal", detail: "Selected files into a zip") { VacuumSeal.sealSelection() },
             Tool(symbol: "shippingbox", title: "Unseal", detail: "Open the selected zip") { Unseal.openSelection() },
             Tool(symbol: "doc.richtext", title: "One PDF", detail: "Selected pictures and PDFs into one") { MakePDF.fromSelection() },
+            Tool(symbol: "basketball", title: Swish.name, detail: "Shoot the selected files into the Trash (\(Swish.keys) in Finder)") { Swish.shootSelection() },
             Tool(symbol: "aqi.medium", title: "Dust", detail: "Files untouched for 3 months") { Dust.run() },
         ]
     }
