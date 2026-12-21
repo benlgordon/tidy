@@ -1,16 +1,16 @@
 <!-- Public README. Internal development notes go in NOTES.md, which is not committed. -->
 # Tidy
 
-[![A cluttered Mac Desktop on the left, the same Desktop sorted into Screenshots, Screen Recordings, Images and Documents folders on the right, with the Tidy icon in the middle](docs/poster.jpg)](https://tidy.here)
+[![A cluttered Desktop on the left, the same Desktop sorted into Screenshots, Screen Recordings, Images and Documents folders on the right, with the Tidy icon in the middle](docs/poster.jpg)](https://tidy.here)
 
-A tidy Mac in one click. Tidy sorts your Desktop and Downloads into folders, names screenshots by what's in them and sends duplicates to the Trash. Everything runs on your Mac, and Undo puts it all back.
+A tidy Desktop in one click. Tidy sorts your Desktop and Downloads into folders, names screenshots by what's in them and sends duplicates to the Trash. Everything runs on your computer, and Undo puts it all back.
 
-Website and download: [tidy.here](https://tidy.here). Free and open source; if Tidy helps, a star on this repo helps other people find it.
+Website and download: [tidy.here](https://tidy.here). This is the code for the Mac app, and the Windows app is coming soon to the Microsoft Store. Free and open source; if Tidy helps, a star on this repo helps other people find it.
 
 ## What it does
 
 - **Tidy Desktop and Tidy Downloads.** Right-click Tidy in the menu bar (or in the Dock) and pick one: everything goes into folders by kind (Screenshots, Screen Recordings, Images, Documents, Spreadsheets, Presentations, Video, Audio, Archives, Installers, Code, Fonts, Other) and duplicates go to the Trash. On the Desktop the files fly into their folders and the icons line up; in Downloads, names that say nothing get real ones first. To also clear installers you already installed and zips you already unzipped, open the review window from the File menu.
-- **Screenshots that name themselves.** "Screenshot 2026-12-01 at 9.41.22 AM" becomes "weekly-sync-summary 2026-12-01 at 9.41.22 AM", read from the picture on your Mac. A card shows the name, and Name It Myself lets you type your own. A card in the top right shows each shot the moment you take it, with its new name; drag the picture anywhere or click it to see the file.
+- **Screenshots that name themselves.** "Screenshot 2026-12-01 at 9.41.22 AM" becomes "weekly-sync-summary 2026-12-01 at 9.41.22 AM", read from the picture on your computer. A card shows the name, and Name It Myself lets you type your own. A card in the top right shows each shot the moment you take it, with its new name; drag the picture anywhere or click it to see the file.
 - **Downloads with real names.** Names that say nothing (`document (3).pdf`, `IMG_2775.PNG`, random ids) get a name from the file's own words. A name the file doesn't back up is never invented.
 - **Tidy in the notch.** The naming card, notices with Undo and Tidy's questions come out of the notch, or the top middle of a screen without one. Drag a loose file from the Desktop or Downloads up to it and Tidy names it and puts it in its folder; drag a picture out of a web page and it's saved into its folder in Downloads. Rest the pointer on the notch for the last files Tidy handled, ready to drag out (scroll sideways for more), with the folders Tidy uses most underneath, one click from open, and a search button beside them that finds any file in your home folder by name.
 - **Vacuum Seal into Zip.** Select files in Finder, right-click, Services, Vacuum Seal into Zip (or Seal in Tidy's menu). A clear bag closes over them, the air goes out, and they shrink into one zip that keeps the sealed bag as its icon. The files move to the Trash (Undo brings them back), or stay if you'd rather. Tidy's logo rests beside the notch. Settings › Notch turns any of it off.
@@ -27,7 +27,7 @@ Website and download: [tidy.here](https://tidy.here). Free and open source; if T
 - **Sorting as files arrive.** Optional: each new download moves into its folder once it finishes, with an Undo note.
 - **Keep or Trash.** Review a cleanup as a deck of cards: ← trash, → keep, ⌫ undo, Space to look closer. Installers you already installed, zips you already unzipped and duplicates come marked.
 - **Duplicates.** Exact copies, likely copies of files that live only in iCloud (downloaded and compared byte for byte before anything is trashed), and files already filed in the folder they would go to.
-- **Tidy Storage.** Shows the space Tidy can clear safely from your Desktop and Downloads: duplicates, installers for apps you already have, zips you already unzipped and downloads that never finished, all ticked; big files you haven't opened in months are listed for you to pick. One button sends what's ticked to the Trash. Files that live only in iCloud take no space on your Mac, so they never count toward the total.
+- **Tidy Storage.** Shows the space Tidy can clear safely from your Desktop and Downloads: duplicates, installers for apps you already have, zips you already unzipped and downloads that never finished, all ticked; big files you haven't opened in months are listed for you to pick. One button sends what's ticked to the Trash. Files that live only in iCloud take no space on your computer, so they never count toward the total.
 - **Flip Through.** Browse a folder as index cards in a drawer; the front card rises with a full preview.
 - **Finder windows.** Close duplicate Finder windows and merge the rest into one window with tabs.
 - **Tidy Notes.** Files loose Apple Notes into folders like Work, Ideas, Recipes and Travel, or your own. Locked notes are left alone.
