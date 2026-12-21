@@ -127,7 +127,7 @@ scripts/release.sh
 
 ## Contributing
 
-Issues and pull requests are welcome. Tidy is made by [Ben Gordon](https://x.com/benlgordon) on the side, so support and response times aren't promised.
+Issues and pull requests are welcome. Tidy is made by [Benji](https://x.com/benjix) on the side, so support and response times aren't promised.
 
 ## License
 
