@@ -5,7 +5,7 @@
 
 A tidy Desktop in one click. Tidy sorts your Desktop and Downloads into folders, names screenshots by what's in them and sends duplicates to the Trash. Everything runs on your computer, and Undo puts it all back.
 
-Website and download: [tidy.here](https://tidy.here). This is the code for Tidy on Mac, and Tidy for Windows is coming soon to the Microsoft Store. Free and open source; if Tidy helps, a star on this repo helps other people find it.
+Website and download: [tidy.here](https://tidy.here). This is the code for Tidy on Mac, and Tidy for Windows is free in the [Microsoft Store](https://apps.microsoft.com/detail/9NCNGH05XNVV), with its code at [benjilx/tidy-windows](https://github.com/benjilx/tidy-windows). Free and open source; if Tidy helps, a star on this repo helps other people find it.
 
 ## What it does
 
